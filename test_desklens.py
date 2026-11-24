@@ -488,9 +488,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert names("compara con Datos_Contexto_1y2_Samuel.docx") == ["Datos_Contexto_1y2_Samuel.docx"]
     assert names("hola, ¿qué tal?") == [] and desklens.find_mentioned("montaña narrativa", str(fuera / "secreto.txt")) == []
 
-    # lógica del chat en index.html (páginas, archivos y bloques en la respuesta, citas, añadir regla)
+    # el código de la ventana: ui/js/*.js unidos (lo que recibe el navegador en /ui/app.js); index.html ya no lo lleva dentro
+    html = desklens.ui_unido("js")
+    assert html.count("/* ===== ui/js/") >= 10 and html.index("01-base.js") < html.index("99-arranque.js")
+    assert "<script>\n// Vista dividida" not in (Path(desklens.ROOT) / "index.html").read_text(encoding="utf-8")
+    assert desklens.ui_unido("estilos").count("/* ===== ui/estilos/") >= 5
+    # lógica del chat (páginas, archivos y bloques en la respuesta, citas, añadir regla)
     if shutil.which("node"):
-        html = (Path(desklens.ROOT) / "index.html").read_text(encoding="utf-8")
         grab = lambda a, b: html[html.index(a):html.index(b)]
         js = ("const AJ = {};\nconst norm = t => t.replace(/\\r\\n/g, '\\n');\n" + grab("const plainTxt", "const srcText")
               + grab("function parsePages", "const rkey") + grab("const FILE_RE", "function iaMsg")

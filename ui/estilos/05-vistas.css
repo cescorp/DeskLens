@@ -1,0 +1,248 @@
+/* pestaña web */
+#bar .waddr{flex:1;min-width:120px;margin:0 6px;padding:4px 10px;border:1px solid var(--line);border-radius:14px;background:var(--side);color:var(--ink);font:13px/1.4 inherit}
+#bar .waddr:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);background:var(--paper)}
+.pane>.webbox{grid-row:3;grid-column:1;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--paper);z-index:1}
+.pane>.webbox[hidden]{display:none}.webbox .wframe{flex:1;height:auto}
+#bar .waddr.winside::placeholder{color:var(--muted);font-style:italic;opacity:1} /* dirección desconocida tras navegar dentro */
+.wframe{display:block;width:100%;height:100%;border:0;background:#fff}
+.wblock{margin:48px auto;max-width:560px}.wblock .primary{margin-top:6px}
+.wstart{max-width:640px;margin:64px auto;padding:0 16px;color:var(--muted)}
+.wstart h4{margin:24px 0 8px;font-size:13px;color:var(--ink)}
+.wfavs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.wfavs button{text-align:left;padding:8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* comparar dos archivos: mismos colores que el comparador de git (rojo = solo en A, verde = solo en B) */
+dialog#dlg.fcmp{max-width:none;width:calc(100vw - 32px);height:calc(100vh - 32px);padding:0;display:none;flex-direction:column}
+dialog#dlg.fcmp[open]{display:flex}
+.fcmp header,.fcmp footer{display:flex;gap:8px;align-items:center;padding:10px 14px}
+.fcmp header{border-bottom:1px solid var(--line)}.fcmp header b{margin-right:auto}
+.fcmp footer{border-top:1px solid var(--line)}
+.fheads{display:grid;grid-template-columns:1fr 1fr;gap:30px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--muted)}
+.fheads span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fmerge{flex:1;min-height:0}
+.fmerge .CodeMirror-merge,.fmerge .CodeMirror-merge-pane,.fmerge .CodeMirror-merge-gap,.fmerge .CodeMirror-merge .CodeMirror{height:100%;border:0}
+.fmerge .CodeMirror-merge-left .CodeMirror-merge-l-chunk{background:rgba(220,40,40,.1)}
+.fmerge .CodeMirror-merge-editor .CodeMirror-merge-l-chunk{background:rgba(40,160,80,.12)}
+.fmerge .CodeMirror-merge-l-deleted{background:rgba(220,40,40,.32);border-radius:2px}
+.fmerge .CodeMirror-merge-l-inserted{background:rgba(40,160,80,.35);border-radius:2px}
+.fmerge [class*=CodeMirror-merge-][class*=-chunk-start]{border-top:1px solid rgba(128,128,128,.35)}
+.fmerge [class*=CodeMirror-merge-][class*=-chunk-end]{border-bottom:1px solid rgba(128,128,128,.35)}
+.fmerge .CodeMirror-merge-copy{color:var(--accent);font-size:15px}
+.cleg{margin-left:auto}.cleg i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin:0 2px 0 8px}
+.cleg i.del{background:#f4c7c7}.cleg i.add{background:#c9ecd2}
+/* de izquierda (más vieja) a derecha (más nueva): lo que solo está a la izquierda = quitado (rojo), lo nuevo = añadido (verde) */
+.cbody .CodeMirror-merge-left .CodeMirror-merge-l-chunk,.cbody .CodeMirror-merge-editor .CodeMirror-merge-r-chunk{background:rgba(220,40,40,.1)}
+.cbody .CodeMirror-merge-editor .CodeMirror-merge-l-chunk,.cbody .CodeMirror-merge-right .CodeMirror-merge-r-chunk{background:rgba(40,160,80,.12)}
+.cbody .CodeMirror-merge-l-deleted,.cbody .CodeMirror-merge-r-inserted{background:rgba(220,40,40,.32);border-radius:2px}
+.cbody .CodeMirror-merge-l-inserted,.cbody .CodeMirror-merge-r-deleted{background:rgba(40,160,80,.35);border-radius:2px}
+.cbody [class*=CodeMirror-merge-][class*=-chunk-start]{border-top:1px solid rgba(128,128,128,.35)}
+.cbody [class*=CodeMirror-merge-][class*=-chunk-end]{border-bottom:1px solid rgba(128,128,128,.35)}
+.menu .mkey{float:right;margin-left:28px;font:inherit;font-size:11.5px;color:var(--faint)}
+.menu .msort{display:flex;align-items:center}.menu .msort>button:first-child{flex:1}
+.menu .marrow{flex:none;width:28px;padding:4px 0;text-align:center;font-size:14px;color:var(--muted);border-radius:4px}
+.menu .marrow:hover{color:var(--ink)}.menu .marrow.on{color:#fff;background:var(--accent)}
+.menu button:disabled{opacity:.45;cursor:default;background:none}
+.menu .msep{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.menu .mhead{padding:6px 10px 4px;font-size:12px;color:var(--muted);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu .mhead b{color:var(--ink)}
+.menu .msearch{position:sticky;top:-4px;margin:0 0 4px;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.menu .ok{padding:6px 10px}
+/* barra de estado */
+#status{display:flex;justify-content:flex-end;gap:14px;padding:3px 12px;font-size:11px;color:var(--faint);border-top:1px solid var(--line);background:var(--side);min-height:22px}
+#stmain{display:flex;gap:14px}
+#idx{margin-right:auto;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#idx:hover{color:var(--accent)}
+.spin{display:inline-block;animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#view{overflow:auto;padding:24px 16px;min-height:0;background:var(--paper)}
+#view.flush{padding:0}
+.empty{color:var(--muted);text-align:center;margin-top:22vh;line-height:1.8}
+.warnbox{max-width:780px;margin:0 auto 12px;padding:8px 12px;border-radius:6px;background:var(--lockbg);color:var(--lock)}
+/* vistas */
+.page{max-width:760px;margin:0 auto;padding:24px 32px 64px;font:var(--docFont,18px)/1.7 "Source Serif 4",Georgia,serif}
+.page h1,.page h2,.page h3,.page h4{font-family:Inter,sans-serif;font-weight:700;line-height:1.25}
+.page h1{font-size:1.75em}
+.page a{color:var(--accent)}
+.page a[href^="http"]::after{content:"↗";font-size:.7em;margin-left:2px;vertical-align:super}
+.page table{border-collapse:collapse;width:100%;font-size:15px}
+.page th,.page td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.page img{max-width:100%}
+.page pre{background:var(--bg);padding:12px;border-radius:6px;overflow:auto;font-size:14px;line-height:1.5}
+.page code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em}
+.page blockquote{border-left:3px solid var(--accent);margin:0;padding-left:16px;color:var(--muted)}
+.code{display:flex;background:var(--paper);min-height:100%;font:var(--codeFont,13px)/1.55 Consolas,"Cascadia Mono",monospace}
+.code pre{margin:0;padding:14px 12px}
+.code .nums{color:var(--muted);text-align:right;user-select:none;border-right:1px solid var(--line);opacity:.7}
+.code{position:relative}.code .linemark{position:absolute;left:0;right:0;pointer-events:none;background:color-mix(in srgb,var(--accent) 22%,transparent);transition:opacity .4s}
+.code code.hljs{padding:0;background:none}
+.code .nl{position:relative;padding-left:14px}.code .nl .fd{position:absolute;left:0;width:12px;font-style:normal;text-align:center;color:var(--faint)}
+.code .nl.can{cursor:pointer}.code .nl.can:hover,.code .nl.can:hover .fd{color:var(--accent)}.code .nl .fd::before{content:"▾"}.code .nl.off .fd::before{content:"▸";color:var(--accent)}
+.code .hid{display:none}
+/* fila bajo el ratón (lectura): número + línea hasta el borde; :where para no tapar la línea de depuración ni la marca de «Ir a» */
+.code pre:last-child{flex:1}:where(.code .cl.hov,.code .nl.hov){background:var(--hover)}.code .nl.hov{color:var(--accent)}
+:where(.page) :is(p,h1,h2,h3,h4,h5,h6,blockquote,pre,tr,.cell):hover,:where(.page) li:hover:not(:has(li:hover)){background:var(--hover);border-radius:4px}
+table.grid tr:hover td{background:var(--hover)}
+/* fusión: aviso en la vista Git, vista previa, elegir versión, diferencias y resumen. Cada botón lleva debajo qué hará */
+.gmb{margin:6px 0 10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:8px;background:color-mix(in srgb,var(--accent) 6%,var(--paper));font-size:12.5px}
+.gmb.warn{border-color:color-mix(in srgb,#c08a00 55%,var(--line));background:color-mix(in srgb,#c08a00 8%,var(--paper))}
+.gmb p{margin:4px 0 8px}.gmb>div{margin-top:6px}.gmb small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+dialog#dlg.sets.mg{width:min(1200px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px))}
+.mg>header .sp{flex:1}.mgbody{flex:1;overflow:auto;padding:14px 20px;min-height:0}
+.mgbody .gdtab .gn{max-width:420px;overflow:hidden;text-overflow:ellipsis}.mgbody tr.mgwarn td{background:color-mix(in srgb,#c08a00 10%,transparent)}
+.mgacts{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;width:100%}.mgacts>div{display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:300px}
+.mgacts small{color:var(--muted);font-size:11.5px}.mgacts button.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.mgrow{border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:10px}.mgrow.ok{background:color-mix(in srgb,#2e8b57 7%,transparent)}
+.mgrow.busy{opacity:.6;pointer-events:none}.mghead{display:flex;align-items:center;gap:8px;font-size:13px}.mghead .sp{flex:1}
+.mgopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.mgopts button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 14px;text-align:left;border-radius:8px}
+.mgopts button small{color:var(--muted);font-size:11.5px;font-weight:400}.mgopts button:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.mg3{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;min-height:0;border-top:1px solid var(--line)}
+.mg3 section{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}.mg3 section.res{background:color-mix(in srgb,var(--accent) 4%,transparent)}
+.mg3 h4{margin:0;padding:8px 14px;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line)}
+.mgcol{flex:1;overflow:auto;padding:8px 0;font:12.5px/1.55 Consolas,"Cascadia Mono",monospace}.mgcol>div{padding:0 14px;white-space:pre-wrap;word-break:break-word}
+.mgcol .ctx{color:var(--muted)}.mgcol .hit{background:color-mix(in srgb,var(--accent) 12%,transparent)}.mgcol p{padding:0 14px}
+.mgcode{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line);font:12.5px/1.55 Consolas,"Cascadia Mono",monospace}
+.mgcode .ld{display:flex;gap:8px;padding:0 12px}.mgcode .ld i{width:42px;text-align:right;color:var(--faint);font-style:normal;flex:none}.mgcode .ld span{width:10px;flex:none;color:var(--muted)}
+.mgcode .ld code{white-space:pre-wrap;word-break:break-word;font:inherit}.mgcode .ld.del{background:color-mix(in srgb,#d33 10%,transparent)}.mgcode .ld.add{background:color-mix(in srgb,#2e8b57 11%,transparent)}
+/* vista previa de la fusión: la respuesta en grande, luego commits y archivos en letra normal */
+.mgprev .mgbody{font-size:14px}.mgcard{padding:16px 20px;border-radius:10px;border:1px solid;margin-bottom:18px}
+.mgcard b{display:block;font-size:20px;margin-bottom:6px}.mgcard p{margin:3px 0;font-size:14px}
+.mgcard.ok{border-color:color-mix(in srgb,#2e8b57 45%,var(--line));background:color-mix(in srgb,#2e8b57 9%,var(--paper))}
+.mgcard.warn{border-color:color-mix(in srgb,#c08a00 55%,var(--line));background:color-mix(in srgb,#c08a00 10%,var(--paper))}
+.mgprev .mgintro{margin:0 0 10px}.mgprev h4{margin:16px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.mglist>div{padding:7px 10px;border-bottom:1px solid var(--line)}.mglist>div:last-child{border-bottom:0}
+.mgfile{display:grid;grid-template-columns:28px 24px minmax(160px,1.2fr) 2fr auto auto;gap:12px;align-items:center}
+.mgfile b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mgfile .what{color:var(--muted)}
+.mgfile.warn{background:color-mix(in srgb,#c08a00 9%,transparent);border-radius:6px}.mgfile .pm{font:13px Consolas,monospace}.mgfile .pm i{font-style:normal;color:#2e8b57}.mgfile .pm em{font-style:normal;color:#d33}
+/* pantalla única de fusionar: problemas con sus opciones (radio con frase) y el segundo modal (#dlg2) de vistas previas */
+.mgone .mgbody{font-size:14px}.mgone h4{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.mgcard.stop{border-color:color-mix(in srgb,#d33 45%,var(--line));background:color-mix(in srgb,#d33 7%,var(--paper))}
+.mgcardacts{display:flex;gap:10px;margin-top:10px}
+.mgone .mgrow{padding:12px 16px}.mgone .mgrow.ok{background:color-mix(in srgb,#2e8b57 6%,transparent);border-color:color-mix(in srgb,#2e8b57 35%,var(--line))}
+.mgone .mgrow.lock{background:color-mix(in srgb,#d33 6%,transparent);border-color:color-mix(in srgb,#d33 35%,var(--line))}
+.mgone .mghead b{font-size:14.5px}.mgwhy{margin:4px 0 10px;color:var(--muted)}
+.mgsum{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,#c08a00 10%,var(--paper));font-size:13px}
+.mgcommits{margin-bottom:10px}.mgcommits summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase}
+.mgtab{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.mgtab th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap}
+.mgtab th:hover{color:var(--ink)}.mgtab th:nth-child(1){width:34px;cursor:default;text-align:right}.mgtab th:nth-child(2){width:28px}.mgtab th:nth-child(3){width:18%}.mgtab th:nth-child(4){width:20%}.mgtab th:nth-child(6){width:190px}.mgtab th:nth-child(7){width:100px;cursor:default}
+/* n.º de fila (en el orden que se ve) en las dos listas de fusionar */
+.mgcommits .mglist>div{display:grid;grid-template-columns:28px 1fr;gap:8px}
+.mgtab td.mgn,.mgfile .mgn,.mgcommits .mgn{color:var(--faint);font:12px Consolas,monospace;text-align:right}
+.mgtab td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+.mgtab td:nth-child(3){white-space:nowrap}.mgtab td:nth-child(5){font-size:12px}.mgtab select{width:100%}
+.mgtab .mgdir{white-space:nowrap;direction:rtl;text-align:left}.mgtab .mgdir>span{direction:ltr;unicode-bidi:embed}/* ruta larga: se ve el final */
+.mgtab tr.ok{background:color-mix(in srgb,#2e8b57 6%,transparent)}.mgtab tr.lock{background:color-mix(in srgb,#d33 6%,transparent)}
+.mgtab tr.todo td:nth-child(2){color:#c08a00}.mgtab tr.ok td:nth-child(2){color:#2e8b57}
+small.mgleft{color:#d33!important;font-weight:700;font-size:12.5px!important}
+.mgradios{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.mgradios label{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--paper)}
+.mgradios label:hover{border-color:var(--navyhov)}.mgradios label.on{border-color:var(--navy);background:var(--navybg)}
+.mgradios input{margin-top:3px;accent-color:var(--navy)}.mgradios b{display:block;font-size:13.5px}.mgradios small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+/* «Se fusionan sin problemas»: barra verde suave, toda ella abre y cierra la lista */
+.mgsolos{margin-top:14px}.mgsolos>summary{display:flex;align-items:baseline;gap:8px;padding:10px 14px;border-radius:8px;cursor:pointer;list-style:none;background:color-mix(in srgb,#2f9e44 12%,var(--paper));border:1px solid color-mix(in srgb,#2f9e44 35%,transparent)}
+.mgsolos>summary:hover{background:color-mix(in srgb,#2f9e44 19%,var(--paper))}.mgsolos>summary::-webkit-details-marker{display:none}
+.mgsolos>summary::before{content:"▸";color:#2f9e44}.mgsolos[open]>summary::before{content:"▾"}.mgsolos[open]>summary{border-radius:8px 8px 0 0}
+/* «Por commit»: cada commit como encabezado verde (como «Se fusionan sin problemas») con sus archivos debajo */
+.mgview{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:12.5px;color:var(--muted)}.mgview .on{background:var(--navy);border-color:var(--navy);color:#fff}
+.mgbyc>summary{margin-bottom:8px}.mgc{margin:0 0 8px}
+.mgc>summary{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:baseline;padding:8px 12px;border-radius:8px;cursor:pointer;list-style:none;text-transform:none;font-weight:400;font-size:13px;color:var(--ink);
+  background:color-mix(in srgb,#2f9e44 12%,var(--paper));border:1px solid color-mix(in srgb,#2f9e44 35%,transparent)}
+.mgc>summary:hover{background:color-mix(in srgb,#2f9e44 19%,var(--paper))}.mgc>summary::-webkit-details-marker{display:none}
+.mgc>summary .msg::before{content:"▸ ";color:#2f9e44}.mgc[open]>summary .msg::before{content:"▾ "}.mgc[open]>summary{border-radius:8px 8px 0 0}
+.mgc>summary small{color:#2f9e44;font-weight:600;white-space:nowrap}.mgc>.mglist{border:1px solid color-mix(in srgb,#2f9e44 35%,transparent);border-top:0;border-radius:0 0 8px 8px;padding:4px 0}
+.mgcommits.mgbyc .mgc .mglist>div{grid-template-columns:28px 24px minmax(160px,1.2fr) 2fr auto auto}
+.mgtab tr.mgflash td{background:color-mix(in srgb,#c08a00 22%,transparent);transition:background .3s}
+.mgsolos>summary h4{display:inline;margin:0;color:#2f9e44}.mgsolos>summary small{color:var(--muted);font-size:12.5px}
+.mgsolos>summary:focus{outline:none}.mgsolos>summary:focus-visible{outline:2px solid #2f9e44;outline-offset:2px}
+.mgsolos[open]>.mglist{border:1px solid color-mix(in srgb,#2f9e44 35%,transparent);border-top:0;border-radius:0 0 8px 8px}
+dialog#dlg2{border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);padding:0;width:min(1200px,80vw);height:80vh;max-width:none;max-height:none;display:none;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+dialog#dlg2[open]{display:flex}.mgv>header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line)}.mgv>header .sp{flex:1}
+.mgvbody{flex:1;display:flex;flex-direction:column;min-height:0}.mgvbody>footer{padding:12px 20px;border-top:1px solid var(--line)}
+.mgvbody>.mgcode{flex:1}.mglegend{margin:0;padding:8px 20px;font-size:12.5px}.mglegend .del{color:#d33;font-weight:600}.mglegend .add{color:#2e8b57;font-weight:600}
+.mgv .mg3 .mgcode{flex:1;border-top:0}.mgnone{padding:16px;font-size:13.5px}
+.mgchip{margin-left:10px;padding:2px 10px;border-radius:10px;font-size:12px;font-weight:600;background:color-mix(in srgb,#2e8b57 14%,var(--paper));color:#2e8b57;white-space:nowrap}
+/* vista previa: cada versión es una tarjeta (hover → borde y fondo; clic → se elige); cambios en negrita, el resto tenue */
+.mgv .mgcode{position:relative}.mgv .ld{opacity:.42}.mgv .ld.del,.mgv .ld.add{opacity:1;font-weight:700}
+.mgedit{flex:1;min-height:0;border-top:1px solid var(--line)}.mgedit .CodeMirror{height:100%;font-size:13px}
+/* pestañas de opciones: la activa unida al contenido (borde azul marino arriba); la elegida lleva ✓ */
+.mgtabs{display:flex;gap:4px;padding:10px 16px 0;border-bottom:1px solid var(--line);background:var(--side)}
+.mgtabs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;flex:1 1 0;min-width:0;padding:8px 12px;text-align:left;border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;background:var(--bg);margin-bottom:-1px;cursor:pointer}
+.mgtabs button b{font-size:13px;font-weight:600}.mgtabs button small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mgtabs button:hover{border-color:var(--navyhov)}
+/* la pestaña que ves (y eliges): fondo blanco (el del contenido), borde y raya gruesa arriba en verde fuerte */
+.mgtabs button.on{background:var(--paper);border-color:#2f9e44;border-top:4px solid #2f9e44;padding-top:5px}
+.mgtabs button b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mgtabs button.on b{color:#2f9e44;font-weight:700}.mgtabs button.on small{color:var(--ink)}
+.mgtabs button.chosen b{color:#2f9e44}
+/* «✓ Guardar y volver» cuando ya hay una opción elegida: verde y más alto que un botón pequeño */
+.mgv button.mgsave{background:#2f9e44;border-color:#2f9e44;color:#fff;font-weight:700;font-size:13.5px;padding:8px 18px}
+.mgv button.mgsave:hover{background:#2b8a3e;border-color:#2b8a3e}
+.mgv .mglegend{padding:8px 16px;line-height:26px}.mgv .mglegend button{float:right;margin-left:10px}
+.mgscroll{flex:1;display:flex;min-height:0;border-top:1px solid var(--line)}.mgscroll .mgcode{flex:1;border-top:0}
+/* comparación en dos columnas alineadas (una sola caja con scroll: se mueven juntas) */
+.mgcode.sbs .sr{display:grid;grid-template-columns:1fr 1fr}.mgcode.sbs .c{display:flex;gap:8px;padding:0 10px;min-width:0;opacity:.45}
+.mgcode.sbs .c+.c{border-left:1px solid var(--line)}.mgcode.sbs .c i{width:36px;flex:none;text-align:right;color:var(--faint);font-style:normal}
+.mgcode.sbs .c code{white-space:pre-wrap;word-break:break-word;font:inherit}
+.mgcode.sbs .sr.mgchg .c,.mgcode.sbs.same .c{opacity:1}.mgcode.sbs .c.del{background:color-mix(in srgb,#d33 11%,transparent);font-weight:700}
+.mgcode.sbs .c.add{background:color-mix(in srgb,#2e8b57 12%,transparent);font-weight:700}
+.mgcode.sbs .c.gap{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--hover) 6px 8px)}
+.mgcode.sbs .sr.hd{position:sticky;top:0;z-index:1;background:var(--side);border-bottom:1px solid var(--line)}
+.mgcode.sbs .sr.hd .c{opacity:1;font:600 11px Inter,sans-serif;color:var(--muted);padding:6px 10px;letter-spacing:.04em}
+.mgnote{margin:0;padding:8px 16px;font-weight:600;color:#2e8b57;background:color-mix(in srgb,#2e8b57 8%,transparent);border-top:1px solid var(--line)}
+.mgbar{position:relative;width:30px;flex:none;background:var(--side);border-left:1px solid var(--line);cursor:pointer;touch-action:none;user-select:none}
+.mgbar i{position:absolute;left:4px;right:4px;height:7px;margin-top:-3px;border-radius:2px;pointer-events:none}.mgbar i.del{background:#e03131}.mgbar i.add{background:#2f9e44}
+.mgbar i.mod{background:linear-gradient(90deg,#e03131 50%,#2f9e44 50%)}
+.mgbar .vp{position:absolute;left:1px;right:1px;min-height:12px;border:1px solid var(--muted);border-radius:3px;background:color-mix(in srgb,var(--ink) 9%,transparent);pointer-events:none}
+/* «Editar manualmente»: líneas distintas de lo que tienes ahora en verde; donde se quitaron, raya roja encima */
+.mgedit{display:flex}.mgedit .CodeMirror{flex:1;min-width:0}
+.mgedit .mgl-add{background:color-mix(in srgb,#2e8b57 16%,transparent)}.mgedit .mgl-del{box-shadow:inset 0 2px 0 #d33}
+/* coincidencias de lo seleccionado (editores: addon match-highlighter; lectura y comparaciones: CSS Custom Highlight) */
+.cm-matchhighlight{background:color-mix(in srgb,#f5b301 35%,transparent);border-radius:2px}
+::highlight(dlsel){background-color:color-mix(in srgb,#f5b301 35%,transparent)}
+.CodeMirror-selection-highlight-scrollbar{background:#f5b301}
+.mgmsg{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px}.mgmsg input{flex:1;font:inherit;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+/* historial de una línea: 💾 disco en azul, ⎇ git en morado (el color de git en DeskLens) */
+:root{--lhd:#2f7fd8}
+.lhbadge{position:absolute;right:26px;z-index:5;display:flex;gap:6px;padding:0 6px;height:18px;margin-top:1px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font:600 11px/16px Inter,sans-serif;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.lhbadge[hidden]{display:none}.lhbadge .lhd{color:var(--lhd)}.lhbadge .lhg{color:var(--accent)}.lhbadge:hover{border-color:var(--accent)}
+dialog#dlg.sets.lhist{width:min(1200px,calc(100vw - 32px));height:min(720px,calc(100vh - 48px))}
+.lhist>header .sp{flex:1}.lhist .lhnow{padding:8px 20px;font-size:13px;color:var(--muted)}.lhist .lhnow code{color:var(--ink);font:13px Consolas,monospace}
+.lhtabs{display:flex;gap:6px;padding:0 20px 8px}.lhtabs button{border-radius:6px 6px 0 0;border-bottom:3px solid transparent;font-weight:600}
+.lhtabs button span{margin-left:4px;font-weight:400;color:var(--muted)}
+.lhtabs .lhd.on{border-bottom-color:var(--lhd);background:color-mix(in srgb,var(--lhd) 10%,transparent);color:var(--lhd)}
+.lhtabs .lhg.on{border-bottom-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent)}
+.lhbody{flex:1;display:grid;grid-template-columns:minmax(260px,340px) 1fr;min-height:0;border-top:1px solid var(--line)}
+.lhbody nav{overflow:auto;padding:8px;background:var(--side);border-right:1px solid var(--line)}
+.lhbody nav a{display:block;padding:6px 10px;margin-bottom:2px;border-radius:5px;cursor:pointer;font-size:12.5px;border-left:3px solid var(--lhc)}
+.lhbody nav a span{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lhbody nav a:hover{background:var(--hover)}.lhbody nav a.on{background:color-mix(in srgb,var(--lhc) 12%,transparent)}
+.lhbody.lhd{--lhc:var(--lhd)}.lhbody.lhg{--lhc:var(--accent)}
+.lhbody>section{overflow:auto;padding:16px 24px}.lhhead{margin:0 0 12px;font-size:13px}.lhhead code{font:12px Consolas,monospace}
+.lhdiff{font:13px/1.6 Consolas,"Cascadia Mono",monospace;border:1px solid var(--line);border-radius:6px;overflow:auto}
+.lhdiff>div{padding:4px 10px;white-space:pre-wrap;word-break:break-word}
+.lhdel{background:color-mix(in srgb,#d33 9%,transparent)}.lhdel mark{background:color-mix(in srgb,#d33 30%,transparent);color:inherit}
+.lhadd{background:color-mix(in srgb,#2e8b57 10%,transparent)}.lhadd mark{background:color-mix(in srgb,#2e8b57 32%,transparent);color:inherit}
+.lhdiff p{margin:0;padding:4px 10px;font:12px Inter,sans-serif}.lhfoot{margin:10px 0}.lhempty{margin:20px 0}
+.lhctx .lhcode{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--line)}
+.lhctx .lhcode .code div{opacity:.38}.lhctx .lhcode .code div.on{opacity:1;background:color-mix(in srgb,var(--lhc) 16%,transparent)}
+.lhctx.lhd{--lhc:var(--lhd)}.lhctx.lhg{--lhc:var(--accent)}.lhctx>header b{color:var(--lhc)}
+.lhctx .gdtab tr.lhme td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+/* edición: fila bajo el ratón y la del cursor (addon active-line), con su número */
+.CodeMirror-code>div:hover,.CodeMirror-code>div:hover .CodeMirror-gutter-elt{background:var(--hover)}
+.CodeMirror-code>div:hover .CodeMirror-linenumber,.CodeMirror-activeline-gutter .CodeMirror-linenumber{color:var(--accent)}
+.CodeMirror-activeline-background,.CodeMirror-activeline-gutter{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.code .fmk{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);cursor:pointer;font-size:.85em;line-height:1.3}
+.CodeMirror-foldgutter{width:14px}.CodeMirror-foldgutter-open,.CodeMirror-foldgutter-folded{color:var(--faint);cursor:pointer}
+.CodeMirror-foldgutter-open:after{content:"▾"}.CodeMirror-foldgutter-folded:after{content:"▸";color:var(--accent)}
+.CodeMirror-foldmarker{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border:0;border-radius:4px;padding:0 6px;font-family:inherit;text-shadow:none;line-height:1.3;cursor:pointer}
+.grid{border-collapse:collapse;font-size:13px;background:var(--paper)}
+.grid th,.grid td{border:1px solid var(--line);padding:4px 8px;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+.grid th{position:sticky;top:0;background:var(--chip)}
+.full{width:100%;height:100%;border:0;display:block;background:#fff}
+.media{display:flex;justify-content:center;align-items:center;min-height:100%}
+.media img{max-width:100%;max-height:85vh;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/16px 16px}
+.media video{max-width:100%;max-height:85vh}
+.font{font-size:28px;line-height:1.6}
+.card{max-width:520px;margin:12vh auto;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:24px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:16px 0}
+.card dt{color:var(--muted)}
+.cell{margin:14px 0}.cell .out{border-left:3px solid var(--line);padding-left:12px;font-size:15px}
+.cell .out pre{background:none}

@@ -1,0 +1,299 @@
+/* Git a pantalla completa: proyectos y ramas · grafo y detalle del commit · cambios y commit (#gitv se muda aquí).
+   Ocupa la fila de las pestañas (la consola sigue visible para pull/push); la barra lateral y la IA se ocultan. */
+#gitfull{display:none}
+body.gitfull{grid-template-columns:44px minmax(0,1fr)!important}
+body.gitfull :is(aside,#ia,#panes){display:none!important}
+body.gitfull #gitfull{grid-row:1;display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0;background:var(--bg)}
+.gfptabs{display:flex;align-items:stretch;background:var(--side);border-bottom:1px solid var(--line);min-width:0}
+.gfpts{flex:1;display:flex;overflow-x:auto;scrollbar-width:none;min-width:0}.gfpts::-webkit-scrollbar{display:none} /* se mueve con la rueda; la abierta siempre a la vista */
+.gfpt{display:grid;gap:1px;flex:none;max-width:230px;padding:5px 12px 4px;border:0;border-right:1px solid var(--line);border-radius:0;background:none;text-align:left;cursor:pointer;color:var(--muted);border-top:2px solid transparent}
+.gfpt:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.gfpt.on{background:color-mix(in srgb,var(--accent) 16%,var(--bg));color:var(--ink);border-top:3px solid var(--accent);padding-top:4px;box-shadow:inset 0 -2px 0 var(--accent)}
+.gfpt.on b{color:var(--accent);font-weight:700}.gfpt.on .pt2{color:var(--muted)}.gfpt.wait{opacity:.6} /* la abierta: fondo, raya arriba y abajo y nombre en el color de acento */
+.gfpt .pt1{display:flex;align-items:baseline;gap:6px;min-width:0}.gfpt b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gfpt .pt1 i{font-style:normal;font-size:11px;font-weight:700;flex:none}.gfpt .pt2{font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-down{color:#2f7fd8}.pt-up{color:var(--accent)}.pt-ch{color:#b07800}.pt-ok{color:#2e8b57}.gfpt .pt-off{color:var(--faint);font-weight:400;font-style:italic}
+.gfptm{flex:none;align-self:stretch;height:auto!important;width:34px!important;padding:0;border-left:1px solid var(--line)!important;border-radius:0!important;font-size:14px;color:var(--muted)}
+body.gitfull .gfside>h4:first-child,body.gitfull #gfRepo{display:none} /* «Estás en»: ya lo dice la pestaña */
+.gfbar{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--side)}
+.gfbar b{font-size:13px}.gfbar .gft{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gfbar .sp{flex:1}.gfbar label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.gfbody{display:grid;grid-template-columns:220px 5px minmax(0,1fr) 5px 330px;min-height:0} /* gitfullLayout pone los anchos */
+.gfside{grid-column:1}.gfrs.l{grid-column:2}.gfmain{grid-column:3}.gfrs.r{grid-column:4}.gfright{grid-column:5}
+.gfrs{cursor:col-resize;min-height:0;min-width:0}.gfrs:hover,.gfrs.drag{background:var(--accent)}
+.gfrs.d{grid-row:2;height:5px;cursor:row-resize}.gfmain:has(.gfdetail:empty) .gfrs.d{display:none}
+#gitfull.nol .gfside,#gitfull.nol .gfrs.l,#gitfull.nor .gfright,#gitfull.nor .gfrs.r,#gitfull.nod .gfdetail,#gitfull.nod .gfrs.d,
+#gitfull.maxd .gfgraph,#gitfull.maxd .gfrs.d{display:none}
+#gitfull.maxd .gfmain{grid-template-rows:0 0 minmax(0,1fr)}#gitfull.maxd .gfdetail{height:auto}
+.gfbar .gfpanes{display:flex;gap:2px;margin-left:8px}.gfbar .gfpanes button{color:var(--faint)}.gfbar .gfpanes button.on{color:var(--accent)}
+.gfgraph h4{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.gfgraph h4 .sp{flex:1}
+.gftab{border:0;background:none;padding:2px 8px;border-radius:5px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--muted);cursor:pointer}
+.gftab:hover{color:var(--ink)}.gftab.on{background:var(--active);color:var(--ink)}
+.gitot{margin-left:8px;text-transform:none;letter-spacing:0;font-weight:400;font-size:11.5px}
+.gitool{display:flex;gap:12px;align-items:center;padding:4px 10px 6px}.gitool input[type=text],.gitool #giQ{flex:1;max-width:320px;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);font:inherit;font-size:12.5px}
+.gitool label{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted)}
+.gitab{width:100%;border-collapse:collapse;font-size:12.5px}.gitab th{position:sticky;top:0;background:var(--paper);text-align:left;font-weight:600;font-size:11.5px;color:var(--muted);padding:4px 10px;border-bottom:1px solid var(--line)}
+.gitab td{padding:3px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);white-space:nowrap}.gitab tbody tr{cursor:pointer}.gitab tbody tr:hover{background:var(--hover)}
+.gitab .num{text-align:right;font-variant-numeric:tabular-nums}.gitab .gc{color:var(--muted)}.gitab code{font-size:11.5px;color:var(--ink)}
+.gitab .gin{display:inline-flex;gap:4px;align-items:center}.gitab .gitg{display:inline-block;width:10px;color:var(--muted);font-size:10px}.gitab .gidir bdi{font-weight:500}
+.est{padding:4px 14px 24px;display:flex;flex-direction:column;gap:18px}
+.estbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:12.5px;color:var(--muted);position:sticky;top:0;z-index:3;background:var(--paper);padding:8px 0;border-bottom:1px solid var(--line)}
+.estblocks{display:flex;flex-direction:column;gap:14px}.estblocks section{position:relative;border-radius:8px;padding:4px 6px}
+.estblocks section.pleg h5{margin:0;opacity:.75}.estblocks section.dragging{opacity:.45}
+.estblocks .grip{cursor:grab;color:var(--faint);font-size:15px;line-height:1;user-select:none;padding:0 2px}.estblocks .grip:hover{color:var(--accent)}
+.estblocks .fold{border:0;background:none;padding:0 2px;color:var(--muted);font-size:11px;cursor:pointer}
+.estblocks section.dropb::before,.estblocks section.dropa::after{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--accent)}
+.estblocks section.dropb::before{top:-9px}.estblocks section.dropa::after{bottom:-9px}
+dialog#dlg.sets.win.uni{width:fit-content;min-width:min(640px,calc(100vw - 32px));max-width:min(1200px,calc(100vw - 32px))}
+.uni .wbody>p{max-width:600px}
+.unitab{overflow:auto;max-height:calc(100vh - 260px)}.unitab table{width:auto;min-width:100%}.unitab td{vertical-align:top;white-space:normal}.unitab tbody tr{cursor:default}
+.unitab th:first-child,.unitab td:first-child{width:240px;max-width:240px}.unitab th:not(:first-child){min-width:150px}
+.unitab .uname{font:inherit;font-weight:600;width:100%;max-width:240px;min-width:140px;padding:3px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
+.chip{display:inline-block;margin:2px 4px 2px 0;padding:2px 9px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:12px;cursor:grab;user-select:none;white-space:nowrap}
+.chip:hover{border-color:var(--accent)}.chip.sug{border-color:#c08a00;border-style:dashed}.chip.ghost{position:fixed;z-index:50;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.unitab tr.drop td{background:color-mix(in srgb,var(--accent) 14%,transparent)}.unitab .unew td{color:var(--faint);font-size:12px;text-align:center;border:1px dashed var(--line)}
+.gsetup{padding:16px 22px 28px;max-width:760px;display:flex;flex-direction:column;gap:14px}.gsetup h3{margin:0;font-size:17px}
+.gstep{border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}.gstep.off{opacity:.6}.gstep h4{margin:0;font-size:14px}
+.gform{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 14px}.gform label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.gform input,.gconn input{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.gchk{display:block;font-size:12.5px;line-height:1.5}.gchk input{vertical-align:-2px;margin-right:6px}.gsact{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gsact button{flex:none;white-space:nowrap;padding:5px 14px}.gsact code{font-size:11.5px;color:var(--muted)}
+.gconn{margin:8px 6px;padding:10px;border:1px dashed var(--accent);border-radius:8px;display:flex;flex-direction:column;gap:6px;font-size:12.5px}.gconn p{margin:0;font-size:11.5px}
+.gsetbtn{margin:8px 12px}
+.estproj{font:inherit;font-size:12px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:3px 9px;cursor:pointer}.estproj:hover{border-color:var(--accent)}
+.estreset{margin:0;text-align:right}.estreset button{border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer}.estreset button:hover{color:var(--accent)}
+.estbar label{display:flex;gap:6px;align-items:center}.estbar input[type=date],.estbar select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+.est .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:6px;overflow:hidden}.est .seg button{white-space:nowrap}.est .seg button{border:0;border-radius:0;background:none;padding:3px 9px;font-size:12px;color:var(--muted)}
+.est .seg button.on{background:var(--active);color:var(--ink);font-weight:600}.est .seg.sm button{padding:1px 7px;font-size:11px}
+.esttiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.esttiles .tile{border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.esttiles small{font-size:11.5px;color:var(--muted)}.esttiles .tile{overflow:hidden}.esttiles b{font-size:22px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;column-gap:8px;line-height:1.2}
+.esttiles .hrs b.h2{font-size:16px;margin-top:2px}.esttab th small{font-weight:400;color:var(--faint)}
+.esttiles b i{font-style:normal;color:#2e8b57;font-size:17px;white-space:nowrap}.esttiles b em{font-style:normal;color:#c0392b;font-size:17px;white-space:nowrap}.esttiles span{font-size:11.5px;color:var(--faint)}
+.est section h5{margin:0 0 8px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.est section h5 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--faint)}
+.estsvg{display:block;max-width:100%}.estsvg .grid{stroke:var(--line);stroke-width:1}.estsvg .ax{font-size:10.5px;fill:var(--muted)}.estsvg path:hover{opacity:.8}
+.estleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink);margin-bottom:6px}.estleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.esttip[hidden]{display:none}.esttip{position:fixed;z-index:30;pointer-events:none;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:6px 9px;font-size:12px;line-height:1.45}
+.heat{display:grid;grid-template-columns:34px repeat(24,minmax(10px,1fr));gap:2px;max-width:760px;font-size:10.5px;color:var(--muted)}
+.heat i{height:16px;border-radius:3px}.heat i.z{background:color-mix(in srgb,var(--line) 45%,transparent)!important}.heat .hx{text-align:left}.heat .hy{align-self:center}
+.esthint{margin:6px 0 0;font-size:12px;color:var(--muted)}.esthint b{color:var(--ink)}
+.esttab{width:100%;border-collapse:collapse;font-size:12.5px}.esttab th{text-align:left;font-weight:600;font-size:11.5px;color:var(--muted);padding:4px 8px;border-bottom:1px solid var(--line)}
+.esttab td{padding:4px 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);white-space:nowrap}.esttab tbody tr{cursor:pointer}.esttab tbody tr:hover{background:var(--hover)}.esttab tr.on{background:var(--active)}
+.esttab .num{text-align:right;font-variant-numeric:tabular-nums}.esttab .add{color:#2e8b57}.esttab .del{color:#c0392b}.esttab .gc{color:var(--muted)}.esttab .ot{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.esttab .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.esttab .pc{width:34%;min-width:160px}.esttab .pcn{display:inline-block;width:3.2em;text-align:right;margin-right:8px;font-variant-numeric:tabular-nums}
+.esttab .pcbar{display:inline-block;width:calc(100% - 4.2em);height:10px;border-radius:5px;background:color-mix(in srgb,var(--line) 55%,transparent);vertical-align:-1px;overflow:hidden}
+.esttab .pcbar i{display:block;height:100%;border-radius:5px}.esttab .fp{max-width:420px;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.giwarn{margin:14px 10px 4px;padding:8px 10px;border-radius:6px;background:color-mix(in srgb,#c08a00 12%,transparent);font-size:12.5px}
+.gfside,.gfright{overflow:auto;background:var(--side);min-height:0}.gfside{border-right:1px solid var(--line);padding:6px 6px 12px}
+.gfright{border-left:1px solid var(--line);padding-top:6px}.gfright #gitv{display:flex}
+.gfside h4,.gfgraph h4{margin:10px 6px 4px;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.gfside .node{font-size:12.5px}.gfside .node.on{font-weight:600;color:var(--ink)}
+.gfrepo{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 12px);margin:0 6px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:13px;text-align:left}
+.gfrepo:hover{border-color:var(--accent)}.gfrepo span{color:var(--muted);font-size:11px}
+/* panel «Dónde estoy» en cajas: banda de título y filas de explorador con el estado en columna */
+.gfbox{margin:8px 6px 0;border:1px solid var(--line);border-radius:8px;background:var(--paper);overflow:hidden}
+.gfbh{display:flex;align-items:center;gap:6px;padding:5px 8px;background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);cursor:pointer;user-select:none}
+.gfbh:hover{color:var(--ink)}.gfbox:not(.fold) .gfbh{border-bottom:1px solid var(--line)}
+.gfbh .tw{width:9px;color:var(--faint)}.gfbh .gfbi{text-transform:none}.gfbh .gfbn{font-weight:500;color:var(--faint)}.gfbh .sp{flex:1}
+.gfbh .gfbq{font-weight:400;color:var(--faint);cursor:help}.gfbh .gfbm{width:22px;height:18px;padding:0;font-size:14px;line-height:1}
+.gfbb{padding:3px 0}.gfbb .gffilt{width:calc(100% - 12px);margin:4px 6px}
+.gfside .gfbb .gfb{display:flex;align-items:center;flex-wrap:nowrap;gap:6px;min-height:22px;padding:0 8px 0 6px;border-left:3px solid transparent;border-radius:0;font:13px "Segoe UI",Inter,sans-serif;cursor:default}
+.gfbb .gfb:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.gfbb .gfb.on{background:color-mix(in srgb,var(--accent) 14%,transparent);border-left-color:var(--accent)}
+.gfbb .gfb.on .gbn{color:var(--accent);font-weight:700}.gfbb .gfb .gbn{font-weight:400;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gfbb .gbd{width:12px;flex:none;text-align:center;color:var(--faint);font-size:10px}.gfbb .gfb.on .gbd{color:var(--accent)}
+.gfside .gfbb .gfb.gfin{padding-left:24px}.gfbb .gfdir{cursor:pointer}.gfbb .gfdir .gbn{color:var(--muted)}
+.gfbb .gbst{flex:none;display:flex;gap:5px;font-size:11.5px;font-weight:600;white-space:nowrap}.gfbb .gbst i{font-style:normal}
+.gfbb .gbs{margin-left:0;flex:none}
+.s-ok{color:#2e8b57}.s-up{color:var(--accent)}.s-down,.s-web{color:#2f7fd8}.s-off{color:var(--faint);font-weight:400}.s-else{color:#b07800}.s-tag{color:var(--navy)}
+.gfnone{margin:3px 12px 4px 27px;font-size:12px;color:var(--faint)}
+/* ventana «Cambiar de rama» con cambios sin commit: tabla de archivos y tres salidas en una fila */
+dialog#dlg.sets.swd{width:min(720px,calc(100vw - 32px));height:fit-content;display:none;flex-direction:column;max-height:calc(100vh - 48px)}dialog#dlg.sets.swd[open]{display:flex}
+.swd>header .sp,.swd>footer .sp{flex:1}.swbody{padding:14px 20px;overflow:auto;min-height:0}
+.swn{margin:0 0 8px;font-weight:600}.swtab{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.swtab .cbt th:nth-child(1){width:34px}.swtab .cbt th:nth-child(2){width:56px}.swtab .cbt th:nth-child(4){width:34%}.swtab .cbt th:nth-child(5),.swtab .cbt th:nth-child(6){width:52px}.swtab .cbt th{cursor:default;position:sticky;top:0;background:var(--paper)}
+.swsel .cbt th:nth-child(1){width:30px}.swsel .cbt th:nth-child(2){width:34px}.swsel .cbt th:nth-child(3){width:56px}.swsel .cbt th:nth-child(4){width:auto}.swsel .cbt th:nth-child(5){width:30%}.swsel .cbt th:nth-child(6),.swsel .cbt th:nth-child(7){width:52px}
+.swsel tbody tr{cursor:pointer}.swsel tbody tr:hover td{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.swops{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 6px}.swops label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13.5px}
+.swops label:has(input:checked){color:var(--accent);font-weight:600}
+.swin{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.swin input{flex:1;height:30px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 8px}.swin input:focus{outline:none;border-color:var(--accent)}
+.swhelp{margin:6px 0 0;font-size:12px;color:var(--faint)}
+/* 🏷 Nueva versión: pestañas y caja */
+.tagd .swbody{display:grid;gap:10px;overflow-x:hidden}.tagd .swbody>*{min-width:0} /* un mensaje de commit largo no ensancha la ventana */.tagd>header .gc{font-size:12px}
+.tagintro{margin:0;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between}
+.tagtabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tagtabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 12px;color:var(--muted);font-weight:600}
+.tagtabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tagbox{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--ink) 3%,transparent);min-height:250px;align-content:start} /* igual de alta en las tres pestañas: el botón no salta */
+.tagbox .swin{grid-template-columns:90px minmax(0,1fr)}.tagbox select{width:100%;min-width:0;height:30px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 6px}
+.tagname{display:flex;align-items:center;gap:8px}.tagname input{flex:1}.tagst{font-size:12px;white-space:nowrap}.tagst.ok{color:#2e8b57}.tagst.bad{color:#d33}
+.tagbox .gcopt2{margin:0}.tagwarn{margin:0;font-size:12.5px;color:#b07800}
+.taginch{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.taginch .sp{flex:1}
+.taglist{max-height:220px;overflow:auto;font-size:13px}.taglist>div{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
+.taglist .gm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.taglist .gc{font-size:12px;white-space:nowrap}
+.tagcmd{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:8px;align-items:start}.tagcmd code{white-space:pre-wrap;overflow-wrap:anywhere;font:12px Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+/* guardado aparte: su vista abajo (banda ámbar, no como un commit) y el aviso de choque al recuperar */
+#gfDetail.gdst .gdh{background:color-mix(in srgb,#c08a00 12%,var(--paper));border-left:4px solid #c08a00;padding:10px 12px}
+#gfDetail.gdst .gdh b{color:#b07800}.gdsthelp{margin:4px 0 8px;font-size:12.5px;color:var(--muted)}.gdstacts{display:flex;gap:6px;flex-wrap:wrap}
+.gdstacts .danger{color:#d33}
+.gfbb .gfx.son{background:color-mix(in srgb,#c08a00 16%,transparent);border-left-color:#c08a00}
+.grecov{display:grid;gap:4px;margin:8px 0 0;padding:8px 10px;border:1px solid color-mix(in srgb,#d33 40%,transparent);border-radius:8px;background:color-mix(in srgb,#d33 7%,transparent);font-size:12.5px}
+.grecov b{color:#d33}.grecov small{color:var(--muted)}.grecov div{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+/* ⇆ Comparar ramas: resumen, dos columnas de commits (clic: filtrar archivos) y tabla de archivos */
+.cbsum{background:color-mix(in srgb,#2f7fd8 9%,var(--paper))!important}
+.cbcols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.cbcol{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper)}
+.cbcol h5{margin:0;padding:6px 10px;font-size:11px;letter-spacing:.04em;text-transform:uppercase;background:color-mix(in srgb,var(--ink) 5%,transparent);border-bottom:1px solid var(--line)}
+.cbcol.suya h5{color:#2f7fd8}.cbcol.mia h5{color:var(--accent)}
+.cbl{max-height:232px;overflow:auto;padding:3px 0}
+.cbc{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:4px 10px;cursor:pointer;font-size:13px;border-left:3px solid transparent}
+.cbc:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.cbc.on{background:color-mix(in srgb,var(--accent) 14%,transparent);border-left-color:var(--accent)}
+.cbc .cbm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbc .cba,.cbc .cbn{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.cbmore{margin:4px 10px;font-size:12px}
+.cbfh{display:flex;align-items:center;gap:10px;margin:4px 0 6px}.cbfh h4{margin:0!important}.cbfh .sp{flex:1}.cbq{height:26px;font-size:12px;width:200px}
+.cbt{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.cbt th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:5px 8px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap}
+.cbt th.on{color:var(--ink)}.cbt th:nth-child(1){width:34px;cursor:default;text-align:right}.cbt th:nth-child(2){width:56px}.cbt th:nth-child(4){width:26%}.cbt th:nth-child(5){width:150px}.cbt th:nth-child(6),.cbt th:nth-child(7){width:56px}.cbt th:nth-child(8){width:60px;cursor:default}
+.cbt td{padding:4px 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbt .gst{font:600 11px Consolas,monospace}.cbt .gst[data-s=M]{color:#c08a00}.cbt .gst[data-s=A]{color:#2e8b57}.cbt .gst[data-s=D]{color:#d33}
+.cbt .cbd{color:var(--muted);direction:rtl;text-align:left}.cbt .cbp{color:#2e8b57}.cbt .cbm2{color:#d33}.cbt .cben{font-size:12px}
+.cbt .en-suya{color:#2f7fd8}.cbt .en-tuya{color:var(--accent)}.cbt .en-las2{color:#b07800;font-weight:600}
+.cbt tr.cbw td{background:color-mix(in srgb,#c08a00 9%,transparent)}
+dialog#dlg.sets.mg.cmpb>footer .sp{flex:1}
+/* barra de Git: acciones en español con [nombre de git] y el estado del servidor */
+.gfbar{flex-wrap:wrap;row-gap:4px;min-width:0}.gfbar label{white-space:nowrap}
+.gfa{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}.gfa small{font-size:10.5px;color:var(--faint);font-weight:400}
+.gfa.up{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.gfa.down{color:#2f7fd8;border-color:#2f7fd8;background:color-mix(in srgb,#2f7fd8 12%,transparent)}
+.gfbar .gfsep{width:1px;align-self:stretch;margin:2px 4px;background:var(--line)}
+.gfsync{font-size:12px;color:#2e8b57;white-space:nowrap;margin-right:4px}.gfsync.pend{color:var(--accent);font-weight:600}.gfsync.off{color:var(--faint)}
+@media (max-width:1400px){.gfbar .gfa small{display:none}}
+.gfmv{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} /* Traer · Subir · Fusionar, debajo del commit (pantalla completa) */ /* estrecho: sin el [nombre de git] */
+body.gitfull #gitv :is(.gsyncrow,#gChecked){display:none} /* en pantalla completa están arriba, en la barra */
+/* columna de cambios en cajas, como el panel izquierdo */
+#gitv .gcommit,#gitv .gsec{border:1px solid var(--line);border-radius:8px;background:var(--paper);overflow:hidden;margin-top:8px}
+#gitv .gcommit{display:grid;gap:6px;padding:0 0 8px}#gitv .gcommit>#gMsg,#gitv .gcommit>#gCommit{margin:0 8px;width:calc(100% - 16px)}
+#gitv .gcbh,#gitv .gsec>.node{display:flex;align-items:center;gap:6px;padding:5px 8px;min-height:0;background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-radius:0}
+#gitv .gsec:not(.fold)>.node{border-bottom:1px solid var(--line)}#gitv .gsec>.node .chev{color:var(--faint)}
+#gitv .gitems{padding:3px 0}#gitv .grow{padding-left:10px}
+#gitv .grow .rb{flex-direction:row;align-items:baseline;gap:8px}#gitv .grow .rb small{margin-left:auto;flex:none;max-width:45%}
+.gcopt2{display:flex;align-items:center;gap:6px;margin-top:12px;font-size:13px;cursor:pointer}
+.gfst{margin:6px 8px 4px;font-size:12px;color:var(--muted);line-height:1.4}.gfst .gbok{color:#2e8b57}
+.gfside .gfb{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;row-gap:0}.gfb .gbn{font-weight:500}.gfb.on .gbn{font-weight:700;color:var(--ink)}
+.gfb .gbh{font-size:11px;color:var(--accent)}.gfb .gbs{margin-left:auto;font-size:11.5px;white-space:nowrap}
+#gfBr.gfwait{pointer-events:none;opacity:.6}
+.gbs.gbelse{color:var(--muted);font-style:italic} /* rama abierta en otra carpeta del mismo repositorio */
+/* «Dónde estoy»: títulos que pliegan su sección, línea gris de ayuda, 💻☁ (en tu PC / en el servidor) y filtro */
+.gfside h4.gfsec{display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none;margin-top:14px;padding-top:8px;border-top:1px solid var(--line)}
+.gfside h4.gfsec:hover{color:var(--ink)}.gfsec .tw{width:10px;color:var(--faint)}.gfsec .sp{flex:1}
+.gfempty{margin:2px 8px 8px 20px;padding:6px 8px;border:1px dashed var(--line);border-radius:6px;font-size:11.5px;color:var(--muted);line-height:1.4}.gfterm{font-weight:500;color:var(--faint);letter-spacing:0;text-transform:none}
+.gfhelp{margin:-2px 8px 6px 20px;font-size:11px;color:var(--faint);line-height:1.35}
+.gfb .gbw{font-size:11px;letter-spacing:1px;opacity:.8}.gfx .gbn{font-weight:400}
+.gffilt{width:calc(100% - 12px);margin:0 6px 6px;height:26px;font-size:12px}
+.gbs.gbok{color:#2e8b57}.gbs.gbmove{color:var(--accent);font-weight:600}.gbs.gbweb{color:#2f7fd8}.gbs.gbpc{color:#b07800}
+body.gitfull #gitv .gline:has(#gRepo),body.gitfull #gitv .gline:has(#gBranch){display:none} /* ya están a la izquierda */
+.gfmain{display:grid;grid-template-rows:minmax(0,1fr) auto auto;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0} /* sin la columna explícita, el grafo ensancha la central */
+body.gitfull #gitv .shead{display:none} /* la barra de arriba ya dice «Git» */
+.gfgraph{overflow:auto;min-height:0;grid-row:1}
+.gfrow{display:flex;align-items:center;gap:8px;height:28px;padding-right:10px;cursor:pointer;font-size:12.5px;white-space:nowrap;border-left:3px solid transparent}
+.gfrow:hover{background:var(--hover)}.gfrow.on{background:var(--active)}
+.gfrow[data-lado=entrante]{border-left-color:#2f7fd8}.gfrow[data-lado=saliente]{border-left-color:var(--accent)}
+.gfrow svg{flex:none;overflow:visible}.gfrow .gh{font:11.5px Consolas,monospace;color:var(--muted);flex:none}
+.gfrow .gm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.gfrow .gfn{flex:none;font-size:11.5px;color:var(--muted);min-width:3.2em;text-align:right}.gfrow .ga,.gfrow .gfdate{color:var(--muted);font-size:11.5px;flex:none}
+.gfrow .gl{flex:none;font-size:11px;font-weight:600}.gfrow[data-lado=entrante] .gl{color:#2f7fd8}.gfrow[data-lado=saliente] .gl{color:var(--accent)}
+.gref{flex:none;font-size:10.5px;padding:0 6px;border-radius:8px;border:1px solid var(--line);color:var(--muted)}
+.gref.head{border-color:var(--accent);color:var(--accent)}.gref.rem{border-style:dashed}
+.gfdetail{grid-row:3;border-top:1px solid var(--line);height:var(--gfD,300px);overflow:auto;padding:8px 12px;background:var(--side)}
+.gfdetail:empty{display:none}.gdh{font-size:13px;margin-bottom:6px}.gdt{display:flex;align-items:center;gap:6px}.gdt .sp{flex:1}
+.gdbody{margin:4px 0;font:12.5px/1.45 Inter,sans-serif;white-space:pre-wrap;color:var(--muted);max-height:9em;overflow:auto}
+.gdm{font-size:11.5px;color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}.gdm .mail{color:var(--faint)}
+.gdm a{color:var(--accent);font-family:Consolas,monospace}.gdm .entrante{color:#2f7fd8}.gdm .saliente{color:var(--accent)}
+.gdtot{margin-top:2px}.gdtot i{font-style:normal;color:#2e8b57}.gdtot em{font-style:normal;color:#d33}
+.gdtab{width:100%;border-collapse:collapse;font-size:12.5px}
+.gdtab th{position:sticky;top:-8px;background:var(--side);text-align:left;font-weight:600;font-size:11px;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap}
+.gdtab th.on{color:var(--accent)}.gdtab th[data-k=""]{cursor:default}.gdtab .num{text-align:right;font-family:Consolas,monospace;font-size:11.5px}
+.gdtab td{padding:3px 6px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);white-space:nowrap}
+.gdtab tr:hover td{background:var(--hover)}.gdtab .gn{max-width:340px;overflow:hidden;text-overflow:ellipsis}.gdtab .gn small{color:#2f7fd8}
+.gdtab .gc{color:var(--muted)}.gdtab i{font-style:normal;color:#2e8b57}.gdtab em{font-style:normal;color:#d33}.gdtab .gact2{width:1%}.gdtab .gact2 button+button{margin-left:4px}
+/* detalle del commit plegado: botón de acento muy visible; desplegado, contorno */
+.gdt>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gdt button{flex:none;white-space:nowrap}
+.gdtog{flex:none;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.gdtog.on{background:none;color:var(--accent)}
+.gdmore[hidden]{display:none}.gdmore{margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
+/* fusionar bloqueado por cambios sin commit: tabla y las dos salidas en columnas */
+dialog#dlg.sets.mblk{width:min(1200px,calc(100vw - 32px));height:fit-content;max-height:calc(100vh - 48px)}
+.mblk .mbbody{flex:1;overflow:auto;padding:12px 20px}.mblk .mbmsg{margin:0 0 10px;color:var(--muted)}
+.mblk .gdfil{display:flex;align-items:center;gap:12px}.mblk .gdfil i{font-style:normal;color:#2e8b57}.mblk .gdfil em{font-style:normal;color:#d33}
+.mblk .gdtab td{vertical-align:top}.mblk .gdtab th{top:-12px}
+.mblk h4{margin:16px 0 8px;font-size:13px;color:var(--accent)}
+.mbopts{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mblk .mbhint{margin:8px 0 0;font-size:12px}
+.mblk .mbdis{color:#d64545}.mblk .mbdis:hover:not(:disabled){border-color:#d64545}
+.mbopts section{border:1px solid var(--line);border-radius:8px;padding:10px 14px}.mbopts p{margin:4px 0 8px;font-size:12.5px;color:var(--muted)}
+.mbopts label{display:flex;align-items:center;gap:8px;font-size:12.5px}.mbopts input{flex:1;font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.gdfil{margin:4px 0 6px}.gdfil input{width:260px;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+.gdtab .gst{display:inline-block;width:14px;font:600 11px Consolas,monospace;text-align:center}
+.gst[data-s=R]{color:#2f7fd8}
+/* imágenes antes/después de un commit */
+dialog#dlg.imgcmp{width:min(1200px,94vw);max-width:none}.imgcmp header{display:flex;align-items:center;gap:10px;margin-bottom:10px}.imgcmp header .ok{flex:1}
+.imgcmp-b{display:grid;grid-template-columns:1fr 1fr;gap:14px}.imgcmp figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.imgcmp figcaption{font-size:12px;font-weight:600;color:var(--muted)}.imgcmp img{max-width:100%;max-height:70vh;object-fit:contain;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px;border:1px solid var(--line)}
+.gfmore{padding:8px 12px;font-size:12px;color:var(--muted)}
+.gfrow .gi{flex:none;width:14px;margin-left:8px;text-align:center;color:var(--accent);font-size:12px}.gfrow .gi.head{font-weight:700}
+.gfrow.merge .gm{color:var(--muted)}.gfrow.merge .gm b{color:var(--ink);font-weight:600}
+.gfrow.sub{padding-left:22px}.gfrow.sub .gi{color:var(--faint)}.gfrow.sub .gm{color:var(--muted)}
+.gtog{border:0;background:none;padding:0 2px;color:var(--muted);cursor:pointer;font-size:11px}.gtog:hover{color:var(--ink)}
+.gfcols{position:relative;height:84px;margin-left:3px;flex:none} /* nombres de las columnas, en vertical sobre su línea */
+.gfcols span{position:absolute;bottom:2px;writing-mode:vertical-rl;transform:rotate(180deg);max-height:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:600}
+.gfwrap{position:relative}.gfwrap>svg{position:absolute;left:3px;top:0;pointer-events:none;overflow:visible}
+/* selector de repositorio: cada dato con su color */
+.gfpi>span:first-child{margin-left:0!important}
+.menu .mr-mark{display:inline-block;width:1.1em;color:var(--accent)}.menu .mr-name{font-weight:600;color:var(--ink);margin-right:4px}
+:is(.menu,.gfpi) :is(.mr-br,.mr-down,.mr-up,.mr-ok,.mr-ch,.mr-off){font-size:11.5px;margin-left:8px}
+:is(.menu,.gfpi) .mr-br{color:var(--muted)}:is(.menu,.gfpi) .mr-down{color:#2f7fd8;font-weight:600}:is(.menu,.gfpi) .mr-up{color:var(--accent);font-weight:600}
+:is(.menu,.gfpi) .mr-ok{color:#2e8b57}:is(.menu,.gfpi) .mr-ch{color:#b07800}:is(.menu,.gfpi) .mr-off{color:var(--faint);font-style:italic}
+#gChecked{margin-top:-2px;font-size:11px;color:var(--faint);text-align:center}
+#gMsg{width:100%;box-sizing:border-box;resize:vertical;font:13px Inter,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+#gMsg:focus{outline:none;border-color:var(--accent)}
+#gCommit{width:100%}
+.gsec{margin-top:6px}.gsec>.node{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.gsec.fold>.gitems{display:none}.gsec:not(.fold)>.node .chev{transform:rotate(90deg)}
+.grow{padding-left:14px}.grow .gst{flex:none;width:14px;font:600 11px Consolas,monospace;text-align:center}
+:is(.grow,.gdtab) .gst[data-s=M]{color:#c08a00}:is(.grow,.gdtab) .gst:is([data-s=A],[data-s=U]){color:#2e8b57}:is(.grow,.gdtab) .gst:is([data-s=D],[data-s="!"]){color:#d33}
+.grow .rb{display:flex;flex-direction:column;min-width:0;flex:1}.grow small{color:var(--faint);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow .gact{display:none;gap:2px}.grow:hover .gact{display:flex}.gsec>.node .gact{display:flex;gap:4px;flex:none} /* «Todos» siempre a la vista */
+.gsec>.node .gact button{width:auto;min-width:20px;padding:1px 6px;font:600 10.5px Inter,sans-serif;letter-spacing:0;text-transform:none}
+.gact button{border:0;background:none;color:var(--muted);width:20px;height:20px;padding:0;border-radius:4px;font-size:13px;cursor:pointer}
+.gact button:hover{background:var(--hover);color:var(--ink)}
+.gnote{font-size:12px;color:var(--muted);line-height:1.5}
+.stop{position:sticky;top:0;background:var(--side);z-index:1;padding-bottom:4px}
+.shead{display:flex;align-items:center;padding:6px 0 4px}.shead h2{flex:1;margin:0 8px}
+.shead button.ic{width:24px;height:24px}.shead button.ic svg{width:15px;height:15px}
+.sinfo{font-size:11px;color:var(--faint);margin:0 8px}
+.schips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 4px 0}.schips:empty{display:none}
+.schips button{font:500 11px Inter,sans-serif;padding:1px 8px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--muted);cursor:pointer}
+.schips button:hover{color:var(--ink);background:var(--hover)}
+.schips button.on{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.schips b{font-weight:600;margin-left:4px;opacity:.7}
+.sempty{color:var(--faint);font-size:12px;margin:10px 8px;line-height:1.5}
+/* proyecto: banda con raya de color y mayúsculas pequeñas; sus archivos van con sangría debajo */
+.sproj>.node{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);margin-top:10px;
+  background:color-mix(in srgb,var(--accent) 8%,var(--side));box-shadow:inset 3px 0 var(--accent)}
+.sproj>.spk{margin-left:10px}
+.sscope{display:flex;align-items:center;gap:6px;margin:4px 8px 2px;font-size:11px;color:var(--faint)}
+.sscope button{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 11px Inter,sans-serif;padding:1px 8px;
+  border:1px solid var(--line);border-radius:10px;background:none;color:var(--muted);cursor:pointer}
+.sscope button:hover{color:var(--ink);background:var(--hover)}
+.sscope button.on{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.sproj.fold>.spk,.sfile.fold>.shits{display:none}
+.sproj:not(.fold)>.node .chev,.sfile:not(.fold)>.node .chev{transform:rotate(90deg)}
+.cnt{flex:none;font:600 10.5px/16px Inter,sans-serif;min-width:18px;text-align:center;padding:0 5px;border-radius:8px;background:var(--hover);color:var(--muted)}
+.stag{flex:none;font-size:10.5px;line-height:15px;padding:0 5px;border:1px solid var(--line);border-radius:8px;color:var(--faint)}
+.res{align-items:flex-start}.res .rb{display:flex;flex-direction:column;min-width:0;flex:1}
+.res small{color:var(--faint);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shits{margin-left:18px;border-left:1px solid var(--line)}
+.shit{display:flex;gap:6px;padding:2px 6px 2px 8px;border-radius:0 4px 4px 0;cursor:pointer;font-size:12px;line-height:1.4;color:var(--muted)}
+.shit:hover,.sr:focus{background:var(--hover);color:var(--ink);outline:none}
+.shit .pg{flex:none;width:44px;color:var(--faint);font-variant-numeric:tabular-nums}
+.shit .sn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
+mark{background:#ffe58a;color:#1f1f1f;border-radius:2px}

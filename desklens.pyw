@@ -3031,6 +3031,16 @@ def search(q, limit=60, nombre=True, contenido=True, exacto=False, raices=None):
 git_cache = {}
 
 
+def ui_unido(carpeta):
+    """ui/js/*.js o ui/estilos/*.css unidos en el orden de sus nombres (01-…, 02-…, 99-arranque). Era un solo <script>
+    y un solo <style> dentro de index.html: el navegador sigue recibiendo uno, con todo en el mismo orden, así que las
+    funciones se siguen viendo entre archivos como antes. Cada archivo va precedido de un comentario con su nombre
+    (para ubicar un error de la consola: busca la línea del comentario de encima)."""
+    ext = "js" if carpeta == "js" else "css"
+    return "".join(f"/* ===== ui/{carpeta}/{p.name} ===== */\n" + p.read_bytes().decode("utf-8")
+                   for p in sorted((ROOT / "ui" / carpeta).glob(f"*.{ext}")))
+
+
 def git_root(d):
     """La carpeta del repositorio git que contiene `d` (la que tiene .git), o None."""
     for x in [d, *d.parents]:
@@ -4597,6 +4607,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_texto(self, texto, tipo):
+        """Texto generado (no un archivo del disco), sin caché: p. ej. /ui/app.js."""
+        body = texto.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", f"{tipo}; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def guard(self, need_header=True):
         """Bloquea webs externas: Host local y cabecera propia (no se puede enviar sin CORS)."""
         host_ok = self.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost")
@@ -4635,6 +4655,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.guard(need_header=False) or not re.fullmatch(r"[\w.-]+\.(png|svg|ico)", name):
                     return self.send_json(404, {"error": "no existe"})
                 return self.send_file(ROOT / "icono" / name, sandbox=True)
+            if url.path in ("/ui/app.js", "/ui/app.css"):  # el código y los estilos de la ventana (ui/js, ui/estilos), unidos
+                if not self.guard(need_header=False):
+                    return
+                es_js = url.path.endswith(".js")
+                return self.send_texto(ui_unido("js" if es_js else "estilos"), "text/javascript" if es_js else "text/css")
             if url.path.startswith("/organizador/"):  # pantallas del organizador (organizador.js y .css)
                 name = url.path[13:]
                 if not self.guard(need_header=False) or not org or not re.fullmatch(r"organizador\.(js|css)", name):

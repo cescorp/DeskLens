@@ -1,0 +1,124 @@
+/* editor */
+.CodeMirror{height:100%;font:var(--codeFont,13px)/1.55 Consolas,"Cascadia Mono",monospace;background:var(--paper);color:var(--ink)}
+.docxbox{min-height:100%}
+.wediting p.wed{outline:none;border-radius:2px;cursor:text}.wediting p.wed:hover{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
+.wediting p.wed:focus{box-shadow:0 0 0 1px var(--accent)}.wediting p.wro{opacity:.6;cursor:not-allowed}
+#bar .wfmt{min-width:26px;padding:1px 6px}
+.docxbox p.pdrop-a{box-shadow:0 -3px 0 var(--accent)}.docxbox p.pdrop-d{box-shadow:0 3px 0 var(--accent)}
+.iedit{display:flex;flex-direction:column;min-height:100%}
+.itools,.icropbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;font-size:13px;background:var(--side);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10} /* por encima de las páginas que pasan por debajo */
+.itools button{min-width:30px;padding:2px 8px}.itools input[type=number]{width:72px}.itools input[type=range]{width:90px;vertical-align:middle}
+.istage{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:16px;background:repeating-conic-gradient(#8881 0 25%,transparent 0 50%) 0 0/16px 16px}
+.iwrap{position:relative;display:inline-block;line-height:0}.iwrap canvas{max-width:100%;max-height:calc(100vh - 190px);touch-action:none;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.icrop{position:absolute;display:none;border:1px dashed #fff;outline:1px dashed #000;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+.iwrap:has(.icrop) canvas{cursor:crosshair}
+/* safe center: si la página es más ancha que el lado (vista dividida), se alinea a la izquierda en vez de cortarse por los dos bordes */
+.ppages{display:flex;flex-direction:column;align-items:safe center;gap:18px;padding:16px;background:var(--bg)}
+.phead{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:4px}.phead button{padding:1px 7px}
+.pbody{position:relative;isolation:isolate;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:crosshair;touch-action:none;overflow:hidden}
+.pbody canvas{width:100%;height:100%;display:block}
+.pnote{position:absolute}.pnote b{display:none;position:absolute;top:-8px;right:-8px;font-size:10px;background:var(--paper);border:1px solid var(--line);border-radius:50%;width:16px;height:16px;line-height:14px;text-align:center;cursor:pointer;color:var(--ink)}
+.pnote:hover b{display:block}
+.phl{background:rgba(255,230,0,.35);outline:1px solid rgba(200,170,0,.6)}
+.rpage{cursor:auto;overflow:visible}.rpage canvas{position:absolute;inset:0}
+.textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:2}
+.textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.textLayer ::selection{background:rgba(0,90,255,.3)}
+#rpg{width:56px;text-align:right}.rpage,.ppage{scroll-margin-top:72px}
+/* barra del PDF en lectura: grupos separados; miniaturas en una columna fija a la izquierda */
+.itools .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.itools button.on{background:var(--active);border-color:var(--faint)}
+.itools select{font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--ink)}
+.pwrap{display:flex;align-items:flex-start}.pwrap .ppages{flex:1;min-width:0}
+.pthumbs{position:sticky;flex:none;width:150px;overflow:auto;padding:10px 0;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:10px}.pthumbs[hidden]{display:none}
+.pthumb{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--muted);cursor:pointer}
+.pthumb div{width:110px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);outline:2px solid transparent;outline-offset:2px}
+.pthumb div canvas{width:100%;height:100%;display:block}
+.pthumb:hover div{outline-color:var(--line)}.pthumb.cur div{outline-color:var(--accent)}.pthumb.cur{color:var(--accent);font-weight:600}
+/* buscar y reemplazar (como VS Code); el cuadro vive en la .pane activa */
+/* clip: nada del documento (p. ej. un elemento con posición absoluta del visor de Word) se pinta fuera del área central */
+main{position:relative;overflow:clip}
+#find{position:absolute;right:22px;z-index:20;display:grid;grid-template-columns:auto 1fr;gap:4px 4px;padding:5px 6px 5px 2px;background:var(--side);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:13px}
+#find[hidden]{display:none}
+#find .ftog{grid-row:1/3;width:18px;padding:0;border:0;background:none;color:var(--muted);align-self:stretch;transition:transform .12s}
+#find.repl .ftog{transform:rotate(90deg)}#find.norepl .ftog{visibility:hidden}
+#find .frow{display:flex;align-items:center;gap:2px;grid-column:2}
+#find .frep{display:none}#find.repl .frep{display:flex}
+#find .fbox{display:flex;align-items:center;width:300px;border:1px solid var(--line);border-radius:4px;background:var(--paper);padding-right:2px}
+#find .fbox:focus-within{border-color:var(--accent)}
+#find.bad .frow:first-child .fbox,#find.none .frow:first-child .fbox{border-color:#d9534f}
+#find input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;padding:4px 6px}
+#find button{min-width:24px;height:24px;padding:0 4px;border:1px solid transparent;border-radius:4px;background:none;color:var(--ink);font-size:12px}
+#find button:hover{background:var(--hover)}
+#find button.on{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:var(--accent);color:var(--accent)}
+#find .fbox button{height:20px;min-width:22px}
+#find.nosel .fsel{display:none}
+#fcount{min-width:88px;padding:0 6px;font-size:12px;color:var(--muted);white-space:nowrap}#find.none #fcount{color:#d9534f}
+::highlight(fall){background-color:rgba(255,200,0,.4)}
+::highlight(fcur){background-color:rgba(255,120,0,.75)}
+.cm-fmatch{background:rgba(255,200,0,.4);border-radius:2px}
+.cm-fbar{background:rgba(230,150,0,.9);min-height:3px}
+#fticks{position:fixed;width:8px;z-index:5;pointer-events:none}#fticks i{position:absolute;left:0;right:0;height:3px;background:rgba(230,150,0,.75);pointer-events:auto;cursor:pointer}#fticks i.on{background:#e8590c;height:5px;margin-top:-1px}
+.ptx{white-space:pre;font-family:Helvetica,Arial,sans-serif;line-height:1;transform:translateY(-80%)}.docxbox .docx-wrapper{background:var(--bg)!important;padding:24px 16px!important;align-items:safe center!important}
+.docxbox .docx-wrapper>section.docx{box-shadow:0 1px 4px rgba(0,0,0,.18);margin-bottom:24px!important}
+.node.seldir:not(.on){box-shadow:inset 2px 0 0 var(--accent)}
+.newrow input{flex:1;min-width:0;font:inherit;font-size:13px;padding:2px 6px;border:1px solid var(--accent);border-radius:4px;background:var(--paper);color:var(--ink)}
+.infoacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.copygroup{display:inline-flex}.copygroup button{border-radius:0;margin-left:-1px}
+.copygroup button:first-child{border-radius:6px 0 0 6px;margin-left:0}.copygroup button:last-child{border-radius:0 6px 6px 0}
+.CodeMirror-gutters{background:var(--paper);border-right:1px solid var(--line)}
+#msg{color:var(--accent);white-space:nowrap;border-radius:4px;padding:0 6px}
+#msg.flash{animation:flash 1.6s ease-out}@keyframes flash{0%,40%{background:var(--accent);color:#fff}100%{background:transparent}}
+/* aviso o pregunta: centrado, sobre cualquier otro modal */
+dialog#ask{border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);padding:20px 22px 16px;width:min(440px,calc(100vw - 32px));box-shadow:0 18px 50px rgba(0,0,0,.28)}
+dialog#ask[open]{animation:askin .14s ease-out}@keyframes askin{from{opacity:0;transform:translateY(6px) scale(.98)}}
+#ask b{display:block;font-size:15px;margin-bottom:6px}
+#ask p{margin:0 0 4px;line-height:1.5;white-space:pre-line;color:var(--muted);max-height:50vh;overflow:auto}#ask p:empty{display:none}
+#ask input{width:100%;margin:10px 0 2px;font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+#ask input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+#ask .exp-actions{justify-content:flex-end;margin-top:16px}
+#ask button.danger{background:#d64545;border-color:#d64545;color:#fff}
+dialog#dlg{border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);padding:20px;max-width:460px}
+dialog#dlg p{line-height:1.5;white-space:pre-line}
+dialog#dlg.wide{max-width:640px;width:calc(100vw - 32px)}
+/* historial de cambios: [↶|▾] [↷|▾] y el modal tipo papelera */
+.hgrp{display:inline-flex}.hgrp .hb{padding:1px 7px;min-width:0}.hgrp .hb:first-child{border-radius:6px 0 0 6px}
+.hgrp .hb+.hb{border-radius:0 6px 6px 0;border-left:0;padding:1px 4px;font-size:10px}
+dialog#dlg.hist{max-width:none;width:min(1100px,calc(100vw - 32px));height:min(720px,calc(100vh - 48px));padding:0;display:none;flex-direction:column}
+dialog#dlg.hist[open]{display:flex}
+/* 🖨 Imprimir: ajustes a la izquierda, la hoja a escala a la derecha */
+dialog#dlg.prt{max-width:none;width:min(1100px,calc(100vw - 32px));height:min(780px,calc(100vh - 32px));padding:0;display:none;flex-direction:column}
+dialog#dlg.prt[open]{display:flex}
+.prt>header,.prt>footer{display:flex;align-items:center;gap:12px;padding:10px 16px}
+.prt>header{border-bottom:1px solid var(--line);justify-content:space-between}.prt>footer{border-top:1px solid var(--line)}
+.prbody{flex:1;display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0}
+.pset{padding:6px 18px 18px;border-right:1px solid var(--line);background:var(--side);overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.pset h4{margin:12px 0 0;font-size:12px;font-weight:600;color:var(--muted)}
+.pset>label{display:flex;flex-direction:column;gap:4px}
+.pset select,.pset input[type=number]{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--ink)}
+.pset input[type=number]{width:72px}
+.pset .pr{flex-direction:row;align-items:center;gap:8px;cursor:pointer}
+.pset input[type=radio],.pset input[type=checkbox]{accent-color:var(--accent);margin:0}
+.pseg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.pseg label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px;cursor:pointer;background:var(--paper)}
+.pseg label:has(:checked){background:var(--accent);color:#fff}.pseg input{position:absolute;opacity:0}
+.ppreview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;background:var(--bg);min-height:0;overflow:hidden}
+.pholder{position:relative;flex:none}
+.psheet{position:absolute;top:0;left:0;transform-origin:0 0;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.25);overflow:hidden;box-sizing:border-box}
+/* en la hoja y en el papel: siempre colores de papel, aunque DeskLens esté en oscuro */
+.psheet,#printArea{--ink:#222;--paper:#fff;--bg:#fff;--muted:#5c5c5c;--faint:#999;--line:#ddd;color:#222;background:#fff}
+.pdoc .page{max-width:none;padding:0;font-size:11pt}
+.pdoc img{display:block}
+.pcode{border-collapse:collapse;font:8.5pt/1.45 Consolas,"Cascadia Mono",monospace;color:#24292e;background:none;width:100%}
+.pcode td{vertical-align:top;padding:0}.pcode .pn{color:#999;text-align:right;padding-right:10px;user-select:none;width:1%;white-space:nowrap}
+.pcode .pl{white-space:pre;overflow:hidden}.pdoc.wrap .pcode .pl{white-space:pre-wrap;word-break:break-all}.pdoc.nonums .pn{display:none}
+.pcode tr{break-inside:avoid}
+.pdocx .docx-wrapper{background:none!important;padding:0!important}
+.pdocx section.docx{box-shadow:none!important;margin:0 auto!important;break-after:page}
+#printArea{display:none}
+@media print{
+  html,body{height:auto!important;overflow:visible!important;background:#fff!important}
+  body{display:block!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+}
