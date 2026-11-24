@@ -3035,8 +3035,33 @@ def git_root(d):
     """La carpeta del repositorio git que contiene `d` (la que tiene .git), o None."""
     for x in [d, *d.parents]:
         if (x / ".git").exists():
+            git_red_seguro(x)
             return x
     return None
+
+
+_git_red = []  # 🌐 repositorios en carpetas de red que git debe aceptar aunque su dueño sea otro
+try:
+    _GIT_CONFIG_BASE = int(os.environ.get("GIT_CONFIG_COUNT", "0") or 0)  # los que ya traía el entorno se respetan
+except ValueError:
+    _GIT_CONFIG_BASE = 0
+
+
+def git_red_seguro(repo):
+    """Un repositorio en una carpeta de red suele tener otro dueño y git lo rechaza («dubious ownership»). Se marca
+    seguro SOLO ese repositorio y SOLO para las órdenes que lanza DeskLens (GIT_CONFIG_* del proceso, que heredan
+    todas): no se toca la configuración global del usuario."""
+    s = str(repo)
+    if not (org and org.es_red(s)):
+        return
+    v = ("%(prefix)/" if s.startswith("\\\\") else "") + s.replace("\\", "/")  # \\PC\x → %(prefix)///PC/x
+    if v in _git_red:
+        return
+    _git_red.append(v)
+    base = _GIT_CONFIG_BASE
+    for n, x in enumerate(_git_red, base):
+        os.environ[f"GIT_CONFIG_KEY_{n}"], os.environ[f"GIT_CONFIG_VALUE_{n}"] = "safe.directory", x
+    os.environ["GIT_CONFIG_COUNT"] = str(base + len(_git_red))
 
 
 # ---------- proyecto sin git: empezar a usar git, conectar con un servidor e iniciar sesión ----------
@@ -4861,6 +4886,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.guard():
             return
         data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        if url.startswith("/api/git/") and url != "/api/git/blame" and org and org.es_red(str(data.get("ruta", ""))):
+            return self.send_json(400, {"error": "🌐 Carpeta en red: su git aquí solo se mira (commits, cambios, comparar). "
+                                                 "Commit, pull, push y fusionar en otro equipo llegan con la parte 5."})
         if url.startswith("/api/org/"):
             if not org:
                 return self.send_json(503, {"error": "El organizador no se pudo cargar (carpeta organizador/)"})

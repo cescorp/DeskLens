@@ -250,6 +250,130 @@ def _volumen_info(raiz):
     return (buf.value if ok else ""), k.GetDriveTypeW(ctypes.c_wchar_p(raiz))
 
 
+# ---------- 🌐 carpetas en red (\\PC\recurso y unidades de red Z:) ----------
+# Una carpeta de red apagada hace esperar a Windows hasta 20 s: antes de tocarla se prueba su recurso con un límite de
+# RED_ESPERA segundos y el resultado se recuerda RED_CACHE segundos (la pantalla nunca se queda colgada).
+
+RED_ESPERA = 2.0
+RED_CACHE = 60
+_red_cache, _red_lock = {}, threading.Lock()
+
+
+def _tipo_unidad(letra):
+    """GetDriveTypeW de «Z»: 1 = no existe, 2 = extraíble, 3 = fijo, 4 = red, 5 = CD. No toca la red."""
+    if not WINDOWS:
+        return 3
+    try:
+        return ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(f"{letra}:\\"))
+    except (OSError, AttributeError):
+        return 0
+
+
+def recurso_red(ruta):
+    r"""El recurso de red de una ruta («\\pc2\proyectos» o «Z:»), o '' si es local."""
+    s = corta(str(ruta or ""))
+    m = re.match(r"\\\\([^\\/?.][^\\/]*)[\\/]+([^\\/]+)", s)
+    if m:
+        return f"\\\\{m[1]}\\{m[2]}".lower()
+    m = re.match(r"([A-Za-z]):", s)
+    if m and WINDOWS and _tipo_unidad(m[1]) == 4:
+        return m[1].upper() + ":"
+    return ""
+
+
+def es_red(ruta):
+    return bool(recurso_red(ruta))
+
+
+def alcanzable(ruta):
+    """¿Responde el recurso de red de esta ruta? Las rutas locales siempre. Como mucho RED_ESPERA segundos."""
+    srv = recurso_red(ruta)
+    if not srv:
+        return True
+    with _red_lock:
+        e = _red_cache.get(srv)
+        if e and e["hilo"] is None and time.monotonic() - e["t"] < RED_CACHE:
+            return e["ok"]
+        if not e or e["hilo"] is None:
+            res = []
+            e = {"t": 0.0, "ok": False, "res": res,
+                 "hilo": threading.Thread(target=lambda: res.append(os.path.isdir(srv + "\\")), daemon=True)}
+            _red_cache[srv] = e
+            e["hilo"].start()
+        hilo = e["hilo"]
+    hilo.join(RED_ESPERA)
+    with _red_lock:
+        if e["hilo"] is not None:  # si sigue sin responder, «sin conexión» hasta la próxima prueba
+            e.update(t=time.monotonic(), ok=bool(e["res"] and e["res"][0]), hilo=None)
+        return e["ok"]
+
+
+def olvidar_red():
+    """↻ Volver a probar las carpetas de red ya (sin esperar RED_CACHE)."""
+    with _red_lock:
+        for k in [k for k, e in _red_cache.items() if e["hilo"] is None]:
+            del _red_cache[k]
+
+
+def unc_de_unidad(letra):
+    r"""«Z:» → «\\PC3\calidad» (la carpeta de red que tiene asignada), o ''."""
+    if not WINDOWS:
+        return ""
+    try:
+        buf, n = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+        if ctypes.windll.mpr.WNetGetConnectionW(ctypes.c_wchar_p(f"{letra[0]}:"), buf, ctypes.byref(n)) == 0:
+            return buf.value
+    except (OSError, AttributeError):
+        pass
+    return ""
+
+
+def compartidas_locales():
+    """{nombre: ruta} de las carpetas que este equipo comparte en la red (registro de Windows; no hace falta ser
+    administrador). Las administrativas (C$, ADMIN$…) no cuentan."""
+    if not WINDOWS:
+        return {}
+    import winreg
+    out = {}
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\LanmanServer\Shares") as k:
+            i = 0
+            while True:
+                try:
+                    n, v, _ = winreg.EnumValue(k, i)
+                except OSError:
+                    break
+                i += 1
+                if n.endswith("$") or not isinstance(v, list):
+                    continue
+                for x in v:
+                    if x.startswith("Path=") and len(x) > 5:
+                        out[n] = x[5:]
+    except OSError:
+        pass
+    return out
+
+
+def ruta_en_red(ruta, pc, compartidas):
+    r"""D:\proyectos\fact de PC2, que comparte «proyectos» = D:\proyectos → \\PC2\proyectos\fact ('' si no está en
+    ninguna carpeta compartida). Gana la carpeta compartida más honda."""
+    if not pc or not ruta or not compartidas:
+        return ""
+    r, mejor = PureWindowsPath(ruta), None
+    for n, base in compartidas.items():
+        b = PureWindowsPath(base)
+        try:
+            rel = r.relative_to(b)
+        except ValueError:
+            continue
+        if mejor is None or len(b.parts) > mejor[0]:
+            mejor = (len(b.parts), n, rel)
+    if not mejor:
+        return ""
+    _, n, rel = mejor
+    return f"\\\\{pc}\\{n}" + ("\\" + str(rel) if rel.parts else "")
+
+
 def ruta_por_id_ntfs(raiz, ino):
     """Ruta actual de una carpeta por su ID de NTFS dentro de un disco (sirve si se movió dentro del mismo disco).
     OpenFileById + GetFinalPathNameByHandleW. Devuelve None si no existe o no se puede abrir."""
@@ -310,19 +434,25 @@ def larga(p):
     r"""Ruta para tocar de verdad la carpeta. En Windows lleva \\?\ delante: sin él, una carpeta cuyo nombre termina en
     espacio o punto («plan de la biblia corto ») se «normaliza» quitándolo y parece que no existe."""
     s = str(p)
+    if WINDOWS and re.match(r"\\\\[^\\/?.]", s):  # 🌐 \\PC\recurso\… → \\?\UNC\PC\recurso\…
+        return Path(LARGA + "UNC\\" + s[2:])
     if not WINDOWS or s.startswith(LARGA) or not re.match(r"[A-Za-z]:\\", s):
         return Path(s)
     return Path(LARGA + s)
 
 
 def corta(p):
-    r"""La ruta tal como se muestra y se guarda (sin \\?\)."""
+    r"""La ruta tal como se muestra y se guarda (sin \\?\ ni \\?\UNC\)."""
     s = str(p)
+    if s.upper().startswith(LARGA + "UNC\\"):
+        return "\\\\" + s[len(LARGA) + 4:]
     return s[len(LARGA):] if s.startswith(LARGA) else s
 
 
 def leer_ancla(carpeta):
     """Id del ancla de una carpeta, o None. Solo acepta un archivo pequeño con un id válido (32 hex)."""
+    if not alcanzable(carpeta):  # 🌐 carpeta de red que no responde: no se espera a Windows
+        return None
     p = larga(carpeta) / ANCLA
     try:
         if not p.is_file() or p.stat().st_size > 512:
@@ -462,6 +592,8 @@ def ubicar(i, reg=None, buscar_ntfs=True):
     if en_papelera(d["ruta"]):  # registro de antes de esta corrección: la ruta apuntaba dentro de la papelera
         _marcar(i, {"papelera": d["ruta"], "ruta": d.get("antes") or d["ruta"], "eliminada": d.get("visto", "")})
         d = registro()[i]
+    if es_red(d["ruta"]) and not alcanzable(d["ruta"]):
+        return "desconectado", d["ruta"]  # 🌐 la carpeta de red no responde (equipo apagado o sin red)
     if leer_ancla(d["ruta"]) == i:
         if d.get("papelera") or d.get("borrada"):  # restaurada desde la papelera
             _marcar(i, quitar=("papelera", "eliminada", "borrada"))
@@ -470,7 +602,7 @@ def ubicar(i, reg=None, buscar_ntfs=True):
     letra = letra_de_serie(d.get("serie", ""))
     if not letra:
         return "desconectado", d["ruta"]
-    if buscar_ntfs:
+    if buscar_ntfs and not es_red(letra):  # el ID de NTFS no sirve por la red
         r = ruta_por_id_ntfs(letra, d.get("ino", 0))
         if r and leer_ancla(r) == i:
             if en_papelera(r):
@@ -500,13 +632,28 @@ EXCLUIDAS_TODOS = ["$Recycle.Bin", "System Volume Information"]
 def _letras():
     if not WINDOWS:
         return ["/"]
-    return [f"{l}:\\" for l in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if os.path.exists(f"{l}:\\")]
+    out = []
+    for l in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        t = _tipo_unidad(l)
+        if t <= 1 or (t == 4 and not alcanzable(f"{l}:\\")):  # no existe · unidad de red sin conexión (no se espera)
+            continue
+        if os.path.exists(f"{l}:\\"):
+            out.append(f"{l}:\\")
+    return out
+
+
+def es_carpeta_red(s):
+    r"""Las 🌐 carpetas de red añadidas a mano en 💽 Discos van con clave «R» + 8 hex (no tienen número de serie)."""
+    return bool(re.fullmatch(r"R[0-9A-F]{8}", s or ""))
 
 
 def letra_de_serie(s):
-    """Letra actual del disco con ese número de serie ('' si no está conectado)."""
+    """Letra actual del disco con ese número de serie ('' si no está conectado). Para una carpeta de red, su ruta."""
     if not s:
         return ""
+    if es_carpeta_red(s):
+        r = config_discos().get(s, {}).get("red", "")
+        return r if r and alcanzable(r) and larga(r).is_dir() else ""
     for r in _letras():
         if serie(r) == s:
             return r
@@ -547,9 +694,23 @@ def discos():
         out.append({"serie": s, "letra": r, "nombre": etiqueta or d.get("nombre", ""), "tipo": tipo, "total": total,
                     "libre": libre, "conectado": True, "activo": bool(d.get("activo")), "predeterminadas": pred, "quitadas": d.get("quitadas", []),
                     "propias": propias, "ultimo_s": d.get("ultimo_s"), "carpetas": d.get("carpetas"),
-                    "visto": d.get("visto", "")})
+                    "visto": d.get("visto", ""), **({"red": True, "unc": unc_de_unidad(r)} if tipo == 4 else {})})
+    for s, d in cfg.items():  # 🌐 carpetas de red añadidas a mano
+        if not es_carpeta_red(s):
+            continue
+        r = d.get("red", "")
+        con = bool(r) and alcanzable(r) and larga(r).is_dir()
+        try:
+            u = shutil.disk_usage(larga(r)) if con else None
+        except OSError:
+            u = None
+        pred, propias = excluidas_de(s, r, cfg)
+        out.append({"serie": s, "letra": r, "nombre": d.get("nombre", ""), "tipo": 4, "red": True, "manual": True,
+                    "total": u.total if u else 0, "libre": u.free if u else 0, "conectado": con, "activo": bool(d.get("activo")),
+                    "predeterminadas": pred, "quitadas": d.get("quitadas", []), "propias": propias, "ultimo_s": d.get("ultimo_s"),
+                    "carpetas": d.get("carpetas"), "visto": d.get("visto", "")})
     for s, d in cfg.items():
-        if s not in vistos:
+        if s not in vistos and not es_carpeta_red(s):
             out.append({"serie": s, "letra": d.get("letra", ""), "nombre": d.get("nombre", ""), "conectado": False,
                         "activo": bool(d.get("activo")), "predeterminadas": [], "propias": d.get("propias", []),
                         "ultimo_s": d.get("ultimo_s"), "carpetas": d.get("carpetas"), "visto": d.get("visto", "")})
@@ -559,12 +720,12 @@ def discos():
 def guardar_disco(s, cambios):
     """☑/☐ para anclas, exclusiones propias y predeterminadas quitadas (o «restaurar»). Al cambiar exclusiones se borra
     el tiempo medido (se vuelve a medir en el siguiente recorrido)."""
-    if not re.fullmatch(r"[0-9A-F]{1,16}", s or ""):
+    if not re.fullmatch(r"[0-9A-F]{1,16}", s or "") and not (es_carpeta_red(s) and s in config_discos()):
         raise ValueError("Disco no válido")
     cfg = config_discos()
     d = cfg.setdefault(s, {})
     letra = letra_de_serie(s)
-    if letra:
+    if letra and not es_carpeta_red(s):
         d["letra"] = letra
         d["nombre"] = _volumen_info(letra)[0] or d.get("nombre", "")
     if "activo" in cambios:
@@ -585,6 +746,40 @@ def guardar_disco(s, cambios):
         actividad("discos", f"Exclusiones de {letra or s} cambiadas", letra)
     escribir_json(DATA / "discos.json", cfg)
     return [x for x in discos() if x["serie"] == s][0] if letra else d
+
+
+def anadir_red(ruta, nombre=""):
+    r"""🌐 Añade una carpeta de red (\\NAS\respaldos) a 💽 Discos para buscar anclas en ella (solo nombres de carpetas)."""
+    r = str(ruta or "").strip().strip('"').rstrip("\\/").replace("/", "\\")
+    if re.fullmatch(r"[A-Za-z]:", r[:2]) and _tipo_unidad(r[0]) == 4 and len(r) <= 2:
+        raise ValueError(f"{r[:2]} ya sale en la lista como disco de red: márcalo allí")
+    if not re.match(r"\\\\[^\\/?.][^\\/]*\\[^\\/]+", r):
+        raise ValueError("Escribe la carpeta de red así: \\\\EQUIPO\\carpeta (p. ej. \\\\NAS\\respaldos)")
+    olvidar_red()
+    if not alcanzable(r) or not larga(r).is_dir():
+        raise ValueError(f"{r} no responde: comprueba que está compartida, que el equipo está encendido y que tienes permiso")
+    s = "R" + uuid.uuid5(uuid.NAMESPACE_URL, r.lower()).hex[:8].upper()
+    cfg = config_discos()
+    d = cfg.setdefault(s, {})
+    d.update({"red": r, "nombre": str(nombre or "").strip()[:60] or d.get("nombre", ""), "activo": True})
+    escribir_json(DATA / "discos.json", cfg)
+    actividad("discos", f"Carpeta de red {r} añadida a la búsqueda de anclas", r)
+    return [x for x in discos() if x["serie"] == s][0]
+
+
+def quitar_red(s):
+    """Quita una 🌐 carpeta de red de 💽 Discos (no borra anclas ni fichas)."""
+    cfg = config_discos()
+    if not es_carpeta_red(s) or s not in cfg:
+        raise ValueError("Carpeta de red no válida")
+    r = cfg.pop(s).get("red", "")
+    escribir_json(DATA / "discos.json", cfg)
+    c = db()
+    c.execute("DELETE FROM carpetas WHERE serie = ?", (s,))
+    c.commit()
+    c.close()
+    actividad("discos", f"Carpeta de red {r} quitada de la búsqueda de anclas", r)
+    return {"ok": True}
 
 
 def relativa(ruta, raiz):
@@ -1163,7 +1358,9 @@ def publicar_equipo():
     anclas |= {c["ancla"]: {"ruta": _ruta_fija(c), "visto": ahora} for f in fichas_crudas() for q in f.get("partes", []) for c in q.get("carpetas", [])
                if c.get("porruta") and larga(_ruta_fija(c)).is_dir()}
     p = _equipo_archivo(equipo_nombre())
-    escribir_json(p, {"equipo": equipo_nombre(), "visto": datetime.now().isoformat(timespec="seconds"), "anclas": anclas})
+    escribir_json(p, {"equipo": equipo_nombre(), "visto": datetime.now().isoformat(timespec="seconds"), "anclas": anclas,
+                      # 🌐 con qué nombre se le llega por la red y qué carpetas comparte: así los demás abren \\PC\recurso\…
+                      "pc": os.environ.get("COMPUTERNAME") or platform.node(), "compartidas": compartidas_locales()})
     return str(p)
 
 
@@ -1176,9 +1373,11 @@ def anclas_de_otros():
         if p.name == yo:
             continue
         d = leer_json(p, {})
+        pc, comp = str(d.get("pc") or ""), d.get("compartidas") if isinstance(d.get("compartidas"), dict) else {}
         for i, x in (d.get("anclas") or {}).items():
             if i not in out or x.get("visto", "") > out[i].get("visto", ""):
-                out[i] = {"equipo": d.get("equipo") or p.stem, "ruta": x.get("ruta", ""), "visto": x.get("visto", "")}
+                out[i] = {"equipo": d.get("equipo") or p.stem, "ruta": x.get("ruta", ""), "visto": x.get("visto", ""),
+                          "red": ruta_en_red(x.get("ruta", ""), pc, comp)}  # 🌐 cómo se llega desde aquí ('' si no la comparte)
     return out
 
 
@@ -1385,6 +1584,35 @@ def vaciar_quitados(archivos=None):
     return n
 
 
+_rutas_red = set()  # 🌐 carpetas de otros equipos comprobadas (su ancla responde por la red): DeskLens las deja abrir
+_en_red_cache = {}  # (ancla, ruta de red) → (cuándo, ¿es esa?): no se relee el ancla por la red en cada petición
+
+
+def _en_red(i, otro, porruta=False):
+    r"""La ruta de red (\\PC2\recurso\…) por la que se llega a la carpeta que ve otro equipo, si responde y es la misma
+    (lleva la misma ancla; las 🔗 por ruta, que exista). '' si no."""
+    red = (otro or {}).get("red", "")
+    if not red or not alcanzable(red):
+        return ""
+    t, ok = _en_red_cache.get((i, red), (0, False))
+    if time.monotonic() - t > 30:
+        ok = larga(red).is_dir() if porruta else leer_ancla(red) == i
+        _en_red_cache[(i, red)] = (time.monotonic(), ok)
+    if ok:
+        _rutas_red.add(red)
+    return red if ok else ""
+
+
+def _marca_red(ruta, viva, otro):
+    """Campos 🌐 de una carpeta para la pantalla: red (se usa por la red) + equipo y recurso, o sin_conexion."""
+    if viva:
+        return {"red": True, "equipo": (otro or {}).get("equipo", ""), "recurso": recurso_red(ruta)} if es_red(ruta) else {}
+    if otro:
+        red = otro.get("red", "")
+        return {"sin_conexion": True, "red_ruta": red} if red and not alcanzable(red) else {}
+    return {"sin_conexion": True} if es_red(ruta) else {}
+
+
 def fichas(ubicar_anclas=True):
     """Fichas con lo calculado al abrir: ruta y estado de cada carpeta, en cuántos proyectos está, nº de partes."""
     reg = registro()
@@ -1412,21 +1640,29 @@ def fichas(ubicar_anclas=True):
                     continue
                 if i.startswith("ruta:"):  # 🔗 carpeta sin ancla: está o no en su ruta
                     rr = c["porruta"].get("ruta", "")
-                    ok = larga(rr).is_dir() if rr else False
+                    ok = alcanzable(rr) and larga(rr).is_dir() if rr else False
                     otro = None if ok else otros.get(i)
+                    red = _en_red(i, otro, porruta=True)
+                    if red:  # 🌐 la de otro equipo, abierta por su carpeta compartida
+                        rr, ok, otro = red, True, None
                     c.update(ruta=otro["ruta"] if otro else rr, estado="ok" if ok else "otro_equipo" if otro else "falta",
                              nombre=(PureWindowsPath(rr).name if "\\" in rr else Path(rr).name) or rr or "?", icono_propio="icono" in c,
                              proyectos=sorted(usos.get(i, ())), git=ok and (larga(rr) / ".git").exists(), eliminada="", porruta=True,
-                             **({"equipo": otro["equipo"], "visto_equipo": otro.get("visto", "")} if otro else {}))
+                             **({"equipo": otro["equipo"], "visto_equipo": otro.get("visto", "")} if otro else {}),
+                             **_marca_red(rr, ok, otros.get(i)))
                     c.setdefault("icono", icono_sugerido(c["nombre"], c["git"]))
                     continue
                 if i not in estados:
                     estados[i] = ubicar(i, reg) if ubicar_anclas else ("ok", reg.get(i, {}).get("ruta", ""))
                 est, ruta = estados[i]
                 otro = otros.get(i) if est in ("falta", "desconectado") else None
-                if otro:  # 🖧 no está en este equipo pero otro equipo la ve: se dice dónde (no es una alerta)
+                red = _en_red(i, otro)
+                if red:  # 🌐 no está en este equipo pero se llega a ella por la carpeta compartida del otro: se usa igual
+                    est, ruta = "ok", red
+                elif otro:  # 🖧 no está en este equipo pero otro equipo la ve: se dice dónde (no es una alerta)
                     est, ruta = "otro_equipo", otro["ruta"]
                     c.update(equipo=otro["equipo"], visto_equipo=otro.get("visto", ""))
+                c.update(_marca_red(ruta, est in ("ok", "movida"), otro))
                 c["ruta"], c["estado"] = ruta, est
                 c["nombre"] = (PureWindowsPath(ruta).name if "\\" in ruta else Path(ruta).name) if ruta else "?"
                 c["icono_propio"] = "icono" in c  # elegido a mano (si no, el sugerido por el nombre)
@@ -1459,6 +1695,8 @@ def rutas_indice():
                     continue
                 modo = c.get("indice") or a["indice"].get(p.get("tipo"), "nombres")
                 ruta = fija or reg[c["ancla"]]["ruta"]
+                if modo != "no" and es_red(ruta):
+                    modo = "nombres"  # 🌐 por la red el índice solo apunta nombres (leer contenidos cargaría la red)
                 if modo != "no" and not en_papelera(ruta) and peso[modo] > peso.get(out.get(ruta, "no"), 0):
                     out[ruta] = modo
     return sorted(out.items())
@@ -1470,17 +1708,24 @@ _permitidas = {"marca": None, "rutas": []}
 def rutas_permitidas():
     """Carpetas ancladas en alguna ficha (DeskLens las puede mostrar como las de un proyecto). Se recalcula solo si
     cambió anclas.json o la carpeta de fichas: allowed() lo llama en cada petición."""
+    if not alcanzable(COMUN):  # 🌐 la carpeta común no responde: lo último calculado (no se espera a Windows)
+        return _permitidas.get("rutas", []) + [Path(r) for r in _rutas_red]
     try:
         marca = (os.stat(DATA / "anclas.json").st_mtime_ns, os.stat(COMUN / "proyectos").st_mtime_ns)
     except OSError:
-        return []
+        return [Path(r) for r in _rutas_red]  # equipo sin anclas propias: solo las 🌐 de otros equipos
     if marca != _permitidas["marca"]:
         reg = registro()
         cs = [c for f in fichas_crudas() for p in f.get("partes", []) for c in p.get("carpetas", [])]
         ids = {c["ancla"] for c in cs}
-        _permitidas.update(marca=marca, rutas=[Path(reg[i]["ruta"]).resolve() for i in ids if i in reg] + [DATA.resolve(), COMUN.resolve()]
-                           + [Path(_ruta_fija(c)).resolve() for c in cs if _ruta_fija(c)])  # accesos a archivos y carpetas por ruta
-    return _permitidas["rutas"]
+        _permitidas.update(marca=marca, rutas=[_resuelta(reg[i]["ruta"]) for i in ids if i in reg] + [DATA.resolve(), _resuelta(COMUN)]
+                           + [_resuelta(_ruta_fija(c)) for c in cs if _ruta_fija(c)])  # accesos a archivos y carpetas por ruta
+    return _permitidas["rutas"] + [Path(r) for r in _rutas_red]  # 🌐 las de otros equipos comprobadas por la red
+
+
+def _resuelta(p):
+    """Path.resolve() sin tocar la red: en una carpeta de red apagada resolve() esperaría a Windows."""
+    return Path(p) if es_red(p) else Path(p).resolve()
 
 
 NO_ESTAN = ("falta", "desconectado", "papelera", "eliminada")  # estados que salen en ⚠ («otro_equipo» no: está en otro PC)
@@ -2493,7 +2738,7 @@ def get(ruta, q, proyectos_desklens=()):
                      "recorrido": estado_recorrido(),
                      "quitados": len(list((COMUN / "quitados").glob("*.json"))), "quitados_dir": str(COMUN / "quitados"),
                      "compartir": {"activo": COMUN != DATA, "equipo": equipo_nombre(), "carpeta": str(COMUN) if COMUN != DATA else "",
-                                   "equipos": len(equipos()), "alcanzable": COMUN == DATA or (COMUN / "proyectos").exists()}}
+                                   "equipos": len(equipos()), "alcanzable": COMUN == DATA or (alcanzable(COMUN) and (COMUN / "proyectos").exists())}}
     if r == "discos":
         return 200, {"discos": discos()}
     if r == "alertas":
@@ -2595,6 +2840,14 @@ def post(ruta, datos):
             return 200, {"fichas": hechas, "avisos": av}
         if r == "disco":
             return 200, {"disco": guardar_disco(datos.get("serie", ""), datos)}
+        if r == "disco/red":
+            return 200, {"disco": anadir_red(datos.get("ruta", ""), datos.get("nombre", ""))}
+        if r == "disco/red/quitar":
+            return 200, quitar_red(datos.get("serie", ""))
+        if r == "red/reintentar":
+            olvidar_red()
+            _en_red_cache.clear()
+            return 200, {"ok": True}
         if r == "recorrido/iniciar":
             series = datos.get("series") or [s for s, d in config_discos().items() if d.get("activo")]
             if not series:

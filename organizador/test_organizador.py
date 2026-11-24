@@ -599,6 +599,52 @@ try:
     cs = [c for f in org.fichas() for p in f["partes"] for c in p["carpetas"] if c["ancla"] in pub["anclas"]]
     assert cs and all(c["estado"] == "otro_equipo" and c["equipo"] == "PC-A" for c in cs), {c["estado"] for c in cs}
     assert not any(a["id"] in pub["anclas"] for a in org.alertas()), "estar en otro equipo no es una alerta"
+
+    # 🌐 parte 2 · abrir por la red: traducir la ruta del otro equipo a \\PC\recurso\…
+    B = "\\"
+    assert org.ruta_en_red(r"D:\proyectos\fact", "PC2", {"proyectos": r"D:\proyectos", "D": "D:" + B}) == r"\\PC2\proyectos\fact"
+    assert org.ruta_en_red(r"d:\PROYECTOS", "PC2", {"proyectos": r"D:\proyectos"}) == r"\\PC2\proyectos"
+    assert org.ruta_en_red(r"E:\otra", "PC2", {"proyectos": r"D:\proyectos"}) == "" and org.ruta_en_red(r"D:\x", "", {"D": "D:" + B}) == ""
+    assert str(org.larga(r"\\PC2\proyectos\fact")) == r"\\?\UNC\PC2\proyectos\fact" and org.corta(org.larga(r"\\PC2\x\y")) == r"\\PC2\x\y"
+    assert org.recurso_red(r"\\PC2\Proyectos\fact") == r"\\pc2\proyectos" and not org.es_red(str(tmp)) and not org.es_red(r"\\?\C:\x")
+    assert isinstance(org.compartidas_locales(), dict)
+    unidad = Path(tmp.drive + B)
+    admin = rf"\\localhost\{tmp.drive[0]}$"
+    t0 = time.time()
+    assert not org.alcanzable(r"\\equipo-que-no-existe-dl\x\y") and time.time() - t0 < org.RED_ESPERA + 1.5
+    assert org.alcanzable(str(tmp))
+    if org.alcanzable(admin):  # se prueba de verdad por SMB contra este mismo equipo (\\localhost\C$)
+        pa = comun / "equipos" / "PC-A.json"
+        d = org.leer_json(pa, {})
+        d.update(pc="localhost", compartidas={f"{tmp.drive[0]}$": str(unidad)})
+        org.escribir_json(pa, d)
+        cs = [c for f in org.fichas() for p in f["partes"] for c in p["carpetas"] if c["ancla"] in pub["anclas"]]
+        assert cs and all(c["estado"] == "ok" and c.get("red") and c["equipo"] == "PC-A" and c["ruta"].startswith(admin) for c in cs), \
+            [(c["estado"], c["ruta"]) for c in cs]
+        perm = org.rutas_permitidas()
+        assert all(any(Path(c["ruta"]) == x for x in perm) for c in cs), "DeskLens debe dejar abrir las carpetas de red comprobadas"
+        assert not any(a["id"] in pub["anclas"] for a in org.alertas())
+        # el otro equipo apagado: «sin conexión», no ⚠ y sin esperar a Windows
+        d.update(pc="equipo-que-no-existe-dl")
+        org.escribir_json(pa, d)
+        t0 = time.time()
+        cs = [c for f in org.fichas() for p in f["partes"] for c in p["carpetas"] if c["ancla"] in pub["anclas"]]
+        assert all(c["estado"] == "otro_equipo" and c.get("sin_conexion") for c in cs) and time.time() - t0 < 10, [c["estado"] for c in cs]
+        # 💽 Discos: carpeta de red añadida a mano; se buscan anclas en ella
+        for mal in ("", "C:", "nada", r"\\equipo-que-no-existe-dl\x"):
+            assert org.post("/api/org/disco/red", {"ruta": mal})[0] == 400, mal
+        red_dir = admin + B + str(disco)[3:]
+        code, r = org.post("/api/org/disco/red", {"ruta": red_dir})
+        assert code == 200 and r["disco"]["red"] and r["disco"]["conectado"] and r["disco"]["activo"], r
+        s = r["disco"]["serie"]
+        assert org.letra_de_serie(s) == red_dir and any(x["serie"] == s for x in org.discos())
+        assert org.post("/api/org/disco", {"serie": s, "activo": False})[0] == 200
+        rr = org.Recorrido([s], "anclas", list(pub["anclas"])[:1])
+        rr._correr()
+        assert rr.encontradas and all(v.startswith(admin) for v in rr.encontradas.values()), rr.estado()
+        assert org.post("/api/org/disco/red/quitar", {"serie": s})[0] == 200 and not any(x["serie"] == s for x in org.discos())
+    else:
+        print(f"(aviso) {admin} no responde: la parte por SMB no se probó")
     code, r = org.get("/api/org/compartir", {})
     assert code == 200 and r["activo"] and {e["equipo"] for e in r["equipos"]} == {"PC-A", "PC-B"}, r
     assert org.desactivar_compartir()["traidas"] == n_a and org.COMUN == org.DATA and len(org.fichas_crudas()) == n_a

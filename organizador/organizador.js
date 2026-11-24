@@ -8,6 +8,7 @@
     base_datos: ['🛢', 'Base de datos'], documentos: ['📄', 'Documentos'], otro: ['📁', 'Otro'] };
   const ESTADO = { activo: ['●', 'Activo'], pausado: ['◐', 'Pausado'], terminado: ['✓', 'Terminado'], archivo: ['▣', 'Archivo'] };
   const BORRADA = { papelera: 'en la papelera', eliminada: 'eliminada' }; // carpetas borradas: no «movidas»
+  const redCorta = c => (/^\\\\([^\\]+)/.exec(c.ruta || '') || /^([A-Za-z]:)/.exec(c.ruta || '') || [, 'en red'])[1]; // 🌐 «PC2» de \\PC2\recurso\… (o «Z:»)
   // 🚦 Entornos: etapas del despliegue, en el orden en que pasan (pruebas → calidad → producción)
   const ETAPAS = ['Pruebas', 'Calidad', 'Producción'], ETAPA_ICO = { Pruebas: '🧪', Calidad: '✅', 'Producción': '🌍' };
   const icoEtapa = e => ETAPA_ICO[e] || '🔹';
@@ -206,7 +207,7 @@
     const entrada = !u.t ? 'Aún no has entrado' : u.e && u.e !== yo && O.st.compartir?.activo ? `${esc(u.e)}, ${cuandoFue(u.t)}` : `Entraste ${cuandoFue(u.t)}`;
     return `<div class="ocard oestado-${f.estado}" data-id="${f.id}" style="${f.color ? `--oc:${esc(f.color)}` : ''}" title="${esc(ESTADO[f.estado].join(' '))}">
       <h3>${f.fijado ? '⭐' : ''}<span>${esc(f.nombre)}</span>${pend.length ? `<small class="opendn" title="${esc(pend.map(x => '☐ ' + x.texto.split('\n')[0]).join('\n'))}">☐ ${pend.length}</small>` : ''}</h3>
-      <div class="oline" title="${esc(pr?.ruta || '')}">${svgI('carpeta')}<span class="otruta">${pr ? esc(pr.ruta) : '<i>sin carpetas</i>'}</span>${pr?.porruta ? ' <span class="oporruta">🔗</span>' : ''}${pr?.estado === 'otro_equipo' ? ` <span class="oequipo">🖧 ${esc(pr.equipo)}</span>` : ''}</div>
+      <div class="oline" title="${esc(pr?.ruta || '')}">${svgI('carpeta')}<span class="otruta">${pr ? esc(pr.ruta) : '<i>sin carpetas</i>'}</span>${pr?.porruta ? ' <span class="oporruta">🔗</span>' : ''}${pr?.estado === 'otro_equipo' ? ` <span class="oequipo">${pr.sin_conexion ? '○' : '🖧'} ${esc(pr.equipo)}</span>` : ''}${pr?.red ? ` <span class="oequipo ored" title="En red: ${esc(pr.ruta)}">🌐 ${esc(pr.equipo || redCorta(pr))}</span>` : ''}</div>
       <div class="oline" data-peso="${f.id}">${pesoTxt(f.id)}</div>
       <div class="oline" title="${esc(Object.entries(f.entradas || {}).map(([e, t]) => `${e}: ${new Date(t).toLocaleString()}`).join('\n'))}">🕘 ${entrada}</div>
       <div class="oline">✚ Creado ${esc(f.creado || '—')}</div>
@@ -883,7 +884,7 @@
   // formulario de la ficha: lo usan la ventana «Ficha» (⋯ del tablero) y ⓘ Proyecto › Datos de la vista del proyecto
   // (corto: sin estado ni avance, que ya están en la cabecera, ni el resumen de partes, que tiene su propia sección)
   function fichaCampos(f, corto) {
-    const partes = f.partes.map(p => `<div>${TIPO[p.tipo][0]} <b>${esc(p.nombre)}</b> ${p.carpetas.map(c => `<div class="osmall" style="margin-left:22px">${esc(c.icono || '📁')} ${esc(c.ruta)} ${c.estado === 'ok' ? '' : c.estado === 'movida' ? '↷ movida' : `<span class="owarn">${BORRADA[c.estado] ? `🗑 ${BORRADA[c.estado]}${c.eliminada ? ' · ' + hace(c.eliminada) : ''}` : c.estado === 'desconectado' ? '⚠ disco no conectado' : '⚠ no encontrada'}</span>`}${c.proyectos.length > 1 ? ` · 🔗 ${c.proyectos.length} proyectos` : ''}</div>`).join('')}</div>`).join('');
+    const partes = f.partes.map(p => `<div>${TIPO[p.tipo][0]} <b>${esc(p.nombre)}</b> ${p.carpetas.map(c => `<div class="osmall" style="margin-left:22px">${esc(c.icono || '📁')} ${esc(c.ruta)} ${c.red ? `🌐 ${esc(c.equipo || redCorta(c))}` : c.estado === 'ok' ? '' : c.estado === 'movida' ? '↷ movida' : `<span class="owarn">${BORRADA[c.estado] ? `🗑 ${BORRADA[c.estado]}${c.eliminada ? ' · ' + hace(c.eliminada) : ''}` : c.estado === 'desconectado' ? '⚠ disco no conectado' : '⚠ no encontrada'}</span>`}${c.proyectos.length > 1 ? ` · 🔗 ${c.proyectos.length} proyectos` : ''}</div>`).join('')}</div>`).join('');
     return `<div class="oform">
       <label>Nombre</label><input id="fN" value="${esc(f.nombre)}">
       ${corto ? '' : `<label>Estado</label><select id="fE">${Object.entries(ESTADO).map(([k, v]) => `<option value="${k}" ${f.estado === k ? 'selected' : ''}>${v.join(' ')}</option>`).join('')}</select>
@@ -914,16 +915,34 @@
     let ds;
     try { ds = (await api('/api/org/discos')).discos; } catch (e) { return err(e); }
     const fila = d => `<tr data-s="${d.serie}"><td><input type="checkbox" ${d.activo ? 'checked' : ''} ${d.conectado ? '' : 'disabled'}></td>
-      <td><b>${esc(d.letra)}</b> ${esc(d.nombre || '')}<br><small>serie ${d.serie}</small></td>
-      <td>${d.conectado ? `${fmtGB(d.total)} <small>(${fmtGB(d.libre)} libres)</small>` : '<span class="owarn">no conectado</span>'}</td>
+      <td${d.manual ? ' class="oredc"' : ''}>${d.red ? '🌐 ' : ''}${d.manual ? `<b class="otruta" title="${esc(d.letra)}">${esc(d.letra)}</b>` : `<b>${esc(d.letra)}</b>`} ${esc(d.nombre || '')}${d.unc ? ` <small>(${esc(d.unc)})</small>` : ''}<br><small>${d.manual ? 'carpeta de red' : `serie ${d.serie}`}${d.red && !d.conectado && d.visto ? ` · vista ${esc(hace(d.visto))}` : ''}</small>${d.manual ? ` <button class="obtn" data-qr title="Quitar esta carpeta de red de la búsqueda (no borra anclas ni fichas)">✕</button>` : ''}</td>
+      <td>${d.conectado ? (d.total ? `${fmtGB(d.total)} <small>(${fmtGB(d.libre)} libres)</small>` : '<small>conectada</small>') : `<span class="owarn">${d.red ? '○ sin conexión' : 'no conectado'}</span>`}</td>
       <td>${d.ultimo_s != null ? `${fmtS(d.ultimo_s)} <small>· ${d.carpetas} carpetas</small>` : '<small>sin medir</small>'}</td>
       <td><button class="obtn" data-ex>🚫 ${d.predeterminadas.length + d.propias.length}</button></td></tr>`;
     const d = abrirDlg('💽 Discos para anclas', `<p class="ohint">En los discos marcados se buscan las anclas (.desklens-ancla) cuando una carpeta no está donde estaba. Solo se recorren nombres de carpetas: no se indexa ni se abre nada. Quitar un disco no borra anclas ni fichas. Cada disco se reconoce por su número de serie, no por la letra.</p>
-      <table><thead><tr><th>☑</th><th>Disco</th><th>Tamaño</th><th>Último recorrido</th><th>Excluidas</th></tr></thead><tbody>${ds.map(fila).join('')}</tbody></table>`, { ancho: 760 });
+      <table><thead><tr><th>☑</th><th>Disco</th><th>Tamaño</th><th>Último recorrido</th><th>Excluidas</th></tr></thead><tbody>${ds.filter(x => !x.manual).map(fila).join('')}
+      <tr class="osepf"><td colspan="5"><b>🌐 Carpetas de red</b> <small>· de otros equipos o de un NAS; se buscan anclas por nombre de carpeta, nunca se recorre su disco entero</small></td></tr>
+      ${ds.filter(x => x.manual).map(fila).join('') || '<tr><td></td><td colspan="4"><small>Ninguna todavía.</small></td></tr>'}</tbody></table>
+      <div class="oredn"><input id="dRr" placeholder="\\\\EQUIPO\\carpeta  (p. ej. \\\\NAS\\respaldos)" spellcheck="false"><button class="obtn primary" id="dRa">＋ Añadir carpeta de red</button>
+        <button class="obtn" id="dRv" title="Volver a probar ya las carpetas de red sin conexión (si no, se prueban cada minuto)">↻ Volver a probar</button></div>`, { ancho: 760 });
+    const anadir = async () => {
+      const r = d.querySelector('#dRr').value.trim(); if (!r) return d.querySelector('#dRr').focus();
+      const b = d.querySelector('#dRa'); b.disabled = true; b.textContent = 'Probando…';
+      try { await api('/api/org/disco/red', { ruta: r }); O.st && (O.st.discos_activos += 1); discosDlg(); }
+      catch (x) { err(x); b.disabled = false; b.textContent = '＋ Añadir carpeta de red'; }
+    };
+    d.querySelector('#dRa').onclick = anadir;
+    d.querySelector('#dRr').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); anadir(); } };
+    d.querySelector('#dRv').onclick = async () => { try { await api('/api/org/red/reintentar', {}); discosDlg(); } catch (x) { err(x); } };
     d.querySelectorAll('tr[data-s]').forEach(tr => {
       const s = tr.dataset.s, disco = ds.find(x => x.serie === s);
       tr.querySelector('input').onchange = async e => { try { await api('/api/org/disco', { serie: s, activo: e.target.checked }); O.st && (O.st.discos_activos += e.target.checked ? 1 : -1); } catch (x) { err(x); } };
       tr.querySelector('[data-ex]').onclick = () => excluidasDlg(disco);
+      const q = tr.querySelector('[data-qr]');
+      if (q) q.onclick = async () => {
+        if (await ask('🌐 Quitar carpeta de red', `¿Quitar la carpeta «${disco.letra.split(/[\\/]/).pop()}» de ${redCorta({ ruta: disco.letra })} de la búsqueda de anclas? No se borran anclas ni fichas.`, ['Quitar', 'Cancelar']) !== 'Quitar') return discosDlg();
+        try { await api('/api/org/disco/red/quitar', { serie: s }); O.st && disco.activo && (O.st.discos_activos -= 1); discosDlg(); } catch (x) { err(x); }
+      };
     });
   }
   function excluidasDlg(disco) {
@@ -1659,7 +1678,7 @@
       if (String(c.ancla).startsWith('archivo:')) return `<div class="onodo raiz oacceso ${viva ? '' : 'gris'}" data-j="${j}" data-k="${k}" data-ruta="${esc(c.ruta)}" title="Acceso a un archivo · ${esc(c.ruta)}">
         <span class="otw"></span>${svgI('documentos', COLT[p.tipo])}<span class="onom">${esc(c.nombre)}</span><span title="Acceso: no lleva ancla">↗</span>${viva ? '' : '<span class="owarn">⚠ no está</span>'}</div>`;
       const nn = nNotas(c.ancla);
-      const marcas = `${nn ? `<span class="onotat" title="${nn} nota(s): se ven y editan en Flujo o Red">${svgI('notas')}${nn}</span>` : ''}${c.porruta ? '<span class="oporruta" title="Sin ancla: se sigue por su ruta (si la mueves o renombras, sale en ⚠)">🔗 por ruta</span>' : ''}${c.git ? '<span title="Repositorio git">⎇</span>' : ''}${c.proyectos.length > 1 ? `<span title="Compartida con ${c.proyectos.length - 1} proyecto(s) más">🔗</span>` : ''}${borrada ? `<span class="owarn">🗑 ${borrada}</span>` : c.estado === 'otro_equipo' ? `<span class="oequipo" title="Está en ${esc(c.equipo)}: ${esc(c.ruta)}${c.visto_equipo ? ' · visto ' + esc(hace(c.visto_equipo)) : ''}">🖧 en ${esc(c.equipo)}</span>` : c.estado === 'desconectado' ? '<span class="owarn">⚠ no conectado</span>' : c.estado === 'falta' ? '<span class="owarn">⚠ no encontrada</span>' : ''}`;
+      const marcas = `${nn ? `<span class="onotat" title="${nn} nota(s): se ven y editan en Flujo o Red">${svgI('notas')}${nn}</span>` : ''}${c.porruta ? '<span class="oporruta" title="Sin ancla: se sigue por su ruta (si la mueves o renombras, sale en ⚠)">🔗 por ruta</span>' : ''}${c.git ? '<span title="Repositorio git">⎇</span>' : ''}${c.proyectos.length > 1 ? `<span title="Compartida con ${c.proyectos.length - 1} proyecto(s) más">🔗</span>` : ''}${borrada ? `<span class="owarn">🗑 ${borrada}</span>` : c.estado === 'otro_equipo' ? `<span class="oequipo" title="Está en ${esc(c.equipo)}: ${esc(c.ruta)}${c.visto_equipo ? ' · visto ' + esc(hace(c.visto_equipo)) : ''}${c.sin_conexion ? ` · ${esc(c.red_ruta)} no responde` : ''}">${c.sin_conexion ? `○ ${esc(c.equipo)} sin conexión` : `🖧 en ${esc(c.equipo)}`}</span>` : c.red ? `<span class="oequipo ored" title="En red: ${esc(c.ruta)} · se abre y se edita como las tuyas; su git, solo para mirar">🌐 ${esc(c.equipo || redCorta(c))}</span>` : c.estado === 'desconectado' ? (c.sin_conexion ? '<span class="owarn">○ sin conexión</span>' : '<span class="owarn">⚠ no conectado</span>') : c.estado === 'falta' ? '<span class="owarn">⚠ no encontrada</span>' : ''}`;
       const det = [principal ? 'principal' : '', p.tipo === 'entornos' ? c.etapa || 'Etapa' : ''].filter(Boolean).join(' · ');
       return `<div class="onodo raiz ${viva ? '' : 'gris'} ${principal ? 'oprincipal' : ''}" data-j="${j}" data-k="${k}" data-ruta="${esc(c.ruta)}" data-dir="1" title="${esc(c.ruta)}">
         <span class="otw">${viva ? (O.adm.abiertas.has(c.ruta) ? '▾' : '▸') : ''}</span>${principal ? svgI('principal', 'var(--accent)', 'Carpeta principal') : ''}${icoC(c, p.tipo)}<span class="onom">${esc(c.nombre)}</span>${marcas}${det ? `<small>${esc(det)}</small>` : ''}</div>${extra}`;
@@ -1966,11 +1985,11 @@
     const anc = conNombre ? '' : ficha.principal || '', pr = ficha.partes.flatMap(p => p.carpetas.map(c => ({ c, p }))).find(x => x.c.ancla === anc);
     const nodoCarpeta = (c, p, id) => {
       const d = datosDe(c);
-      const marca = (BORRADA[d.estado] ? '🗑 ' : d.estado === 'otro_equipo' ? '🖧 ' : d.estado === 'falta' || d.estado === 'desconectado' ? '⚠ ' : '') + (d.porruta || c.porruta ? '🔗 ' : '');
+      const marca = (BORRADA[d.estado] ? '🗑 ' : d.estado === 'otro_equipo' ? (d.sin_conexion ? '○ ' : '🖧 ') : d.red ? '🌐 ' : d.estado === 'falta' || d.estado === 'desconectado' ? '⚠ ' : '') + (d.porruta || c.porruta ? '🔗 ' : '');
       const et = p.tipo === 'entornos' ? `${c.etapa || 'Etapa'}\n` : '';
       return { id, label: `${et}${marca}${d.nombre}`, ico: d.estado === 'remota' ? 'produccion' : p.tipo === 'entornos' ? icoKeyEtapa(c.etapa) : icoKey(c.icono || d.icono), clase: 'carpeta', tipo: p.tipo, parte: p.nombre, etapa: c.etapa || '',
         icono: c.icono_propio === false ? '' : c.icono || '', // solo el elegido a mano (el sugerido no es un cambio)
-        icoAuto: d.icono || '', nombre: d.nombre, ruta: d.ruta, estado: d.estado || 'ok', compartida: (d.proyectos || []).length > 1, ancla: c.ancla, porruta: !!(d.porruta || c.porruta),
+        icoAuto: d.icono || '', nombre: d.nombre, ruta: d.ruta, estado: d.estado || 'ok', compartida: (d.proyectos || []).length > 1, ancla: c.ancla, porruta: !!(d.porruta || c.porruta), red: !!d.red,
         ...(String(c.ancla).startsWith('archivo:') || c.acceso ? { acceso: true, ico: 'documentos', label: `↗ ${marca}${d.nombre}` } : {}) };
     };
     if (pr) { const n = nodoCarpeta(pr.c, pr.p, 'p'); m.nodos.set('p', { ...n, ico: 'principal', clase: 'proyecto', principal: true, proyecto: ficha.nombre }); } // su icono es la ★
@@ -2360,6 +2379,7 @@
           'border-color': css('--accent'), 'border-width': 2, 'font-size': 14, 'font-weight': 700, 'text-valign': flujo ? 'center' : 'bottom', 'text-margin-y': flujo ? 0 : 5 } },
         // ★ la carpeta principal: doble borde; las etapas, del mismo tamaño que ella (son iguales)
         { selector: 'node.principal', style: { 'border-style': 'double', 'border-width': 5, ...(flujo ? { padding: 14 } : { width: 38, height: 38 }) } },
+        { selector: 'node[?red]', style: { 'border-style': 'dashed', 'border-width': flujo ? 2 : 2.5, 'border-color': n => COL[n.data('tipo')] || '#8f8f8f' } }, // 🌐 en red: borde punteado
         { selector: 'node.cadena', style: flujo ? { padding: 14, 'font-size': 13, 'border-width': 2 } : { width: 30, height: 30 } },
         // iconos monocromos dibujados en el nodo: en Flujo a la izquierda del nombre (con el color del tipo); en Red, en blanco dentro del círculo
         { selector: 'node[ico]', style: flujo
@@ -2917,7 +2937,7 @@
     const partes = sel.tipo === 'parte' ? f.partes.filter(p => p.nombre === sel.clave) : f.partes;
     if (!partes.length) { cuerpo.innerHTML = '<p class="ohint">Esa parte ya no está en el proyecto.</p>'; return; }
     titulo.textContent = sel.tipo === 'parte' ? `ⓘ ${partes[0].nombre}` : `ⓘ ${f.nombre}`;
-    const est = c => c.estado === 'remota' ? '' : c.estado === 'ok' || c.estado === 'movida' ? '✓' : BORRADA[c.estado] ? '🗑' : '⚠';
+    const est = c => c.estado === 'remota' ? '' : c.red ? '🌐' : c.estado === 'ok' || c.estado === 'movida' ? '✓' : c.sin_conexion ? '○' : BORRADA[c.estado] ? '🗑' : '⚠';
     const vivasAqui = partes.flatMap(p => p.carpetas.filter(c => c.estado === 'ok' || c.estado === 'movida'));
     const total = partes.reduce((s, p) => s + p.carpetas.length, 0), pr = f.partes.flatMap(p => p.carpetas).find(c => c.ancla === f.principal);
     cuerpo.innerHTML = filas([

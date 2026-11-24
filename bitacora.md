@@ -1,6 +1,10 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-23 · Organizador: 🖧 parte 2, abrir por la red (camino mixto, fase 1)
+`organizador.py`: `recurso_red`/`es_red` (UNC o unidad tipo 4 por `GetDriveTypeW`), `alcanzable(ruta)` (prueba el recurso en un hilo, `RED_ESPERA` 2 s, recuerda `RED_CACHE` 60 s; `olvidar_red`), `larga`/`corta` con `\\?\UNC\`, `leer_ancla` y `ubicar` no tocan lo que no responde (y sin ID de NTFS por la red), `_letras()` salta las Z: sin conexión. `compartidas_locales()` (registro `LanmanServer\Shares`, sin las `$`) y `pc` van en `equipos/<equipo>.json`; `anclas_de_otros` añade `red` = `ruta_en_red(ruta, pc, compartidas)` (la compartida más honda). `fichas()`: `_en_red` (misma ancla o, si es 🔗 por ruta, que exista; caché 30 s) → estado `ok` con `red`, `equipo`, `recurso` (`_marca_red`); si no responde, `otro_equipo` + `sin_conexion`. `_rutas_red` entra en `rutas_permitidas` (y `_resuelta` evita `resolve()` por la red). 💽: claves `R` + 8 hex para carpetas de red a mano (`anadir_red`, `quitar_red`, `letra_de_serie` devuelve su ruta → el recorrido funciona igual); rutas POST `disco/red`, `disco/red/quitar`, `red/reintentar`. Índice: lo de red, solo nombres.
+`desklens.pyw`: `git_root` → `git_red_seguro(repo)` (añade `safe.directory` de ese repositorio por `GIT_CONFIG_COUNT/KEY_n/VALUE_n` del proceso, no la config global); en `post()` las rutas `/api/git/*` (menos blame) con ruta de red → 400 «solo se mira». `organizador.js`: «🌐 PC-X» (`.ored`) en tarjeta, árbol, ⓘ y ficha; «○ PC-X sin conexión»; `node[?red]` con borde punteado; 💽 con 🌐 Carpetas de red (＋ Añadir, ✕, ↻). Probado en la copia aislada por SMB de verdad (`\\localhost\C$`): PC-CASA simulado, abrir/guardar, commits en ⓘ, commit bloqueado, 403 fuera de lo comprobado, PC-APAGADA → ○ al instante; prueba nueva en `test_organizador.py`. Sin probar: equipos reales, un dueño distinto en git («dubious ownership» no sale con localhost).
+
 ## 2026-11-23 · Ramas: solo `publico` y `privado`
 Para no confundirse con cuatro ramas: `organizador` → **`privado`** (renombrada; solo en este PC, nunca se sube a `origin`, que es público) y **`publico`** (GitHub, la que todos ven). Borrada `ventana-sin-edge` (estaba entera dentro de `privado`). `main` (foto del 2026-11-03 en un solo commit, sin historia en común) queda como marca **local** `respaldo-main` (no subirla: nada de `git push --tags`); se borra en GitHub cuando la rama principal del repositorio pase a ser `publico`.
 
@@ -571,11 +575,8 @@ Hecho hasta aquí: Fase 1 completa (1a y 1b), punto 7 de la Fase 2 (☑ Pendient
   - Copias olvidadas: «copia de…», «- copia», «(1)», «_old», «_bk».
   - Proyectos de DeskLens sin ficha.
   - Por cada uno: ＋ Añadir a un proyecto · 📂 Abrir en el Explorador · Ignorar (se recuerda).
-- [ ] **11 · Nuevo proyecto con estructura** (hoy ＋ Nuevo proyecto solo une carpetas que ya existen):
-  - Elegir disco, carpeta y nombre; crear las carpetas desde una plantilla (código, `_material/`, `docs/`).
-  - `.gitignore` con `_material/`; `git init` y primer commit, opcionales.
-  - La ficha queda creada con sus partes y anclas.
-- [ ] **Notas ancladas** (aprobado el 2026-11-21; hoy solo hay notas en nodos y uniones de Flujo y Red, y la pestaña **Notas** del proyecto dice «llegan en la Fase 2»):
+- [x] ~~**11 · Nuevo proyecto con estructura**~~: hecho lo mínimo el 2026-11-22 (🆕 Carpeta nueva con `git init` opcional); las plantillas se descartaron.
+- [ ] **Notas ancladas** (aprobado el 2026-11-21; hoy solo hay notas en nodos y uniones de Flujo y Red, la pestaña Notas se quitó el 2026-11-22 y vuelve cuando existan):
   - Notas a una carpeta, un archivo, una página o un párrafo; ancla + ruta relativa + huella para reencontrar el punto si el archivo se mueve o cambia.
   - Pestaña Notas del proyecto con todas sus notas (filtrar, buscar, ir al destino).
 - [ ] **Editor de notas al estilo Obsidian** (aprobado el 2026-11-21), por piezas:
@@ -590,18 +591,27 @@ Hecho hasta aquí: Fase 1 completa (1a y 1b), punto 7 de la Fase 2 (☑ Pendient
 
 **Fase 3 · Extras**
 - [ ] **6 · Iniciar y detener servicios** (XAMPP, API Biblia, bot WhatsApp): por proyecto, con estado ●, ▶ / ■ y la salida en la consola de DeskLens.
-- [ ] **10 · Aviso de último respaldo de BD**: si el último `.sql` / `.bak` de la parte 🛢 o 🗄 tiene más de N días (N por proyecto); se ve en la tarjeta y en ⚠.
+- [ ] **10 · 🛢 Respaldo de BD: copiar y avisar** (ampliado y dibujado el 2026-11-23; espera el ok para construirlo). XAMPP tiene `mysqldump`; bases propias hoy: `control_gastos`, `icfv`.
+  - **📋 Proyecto › 🛢 Base de datos**: bases (las lee del MySQL), servidor `localhost:3306` · usuario `root`; contraseña **nunca en la ficha** (puede estar compartida en la red): «sin contraseña (XAMPP)» o «leerla del `.env` del proyecto» al copiar.
+  - **Destino**: la carpeta de su 🗄 Respaldos (si no hay, se elige y se añade como 🗄); aviso si está en C: («se perdería al formatear»). Nombre `base_AAAA-MM-DD_HHMM.sql`; quedarse con N copias (10), solo borra las que hizo DeskLens.
+  - **🛢 Respaldar ahora** (sección, ⋯ de la tarjeta, clic derecho en 🛢): salida de `mysqldump` en la consola, resultado en 📋 Actividad; si MySQL no responde, «enciende XAMPP» (encenderlo = punto 6). Lista de últimas copias con 📂 y ⇆ (comparar dos copias).
+  - **Aviso**: «🛢 hace 23 días» en la tarjeta (naranja si pasa de N días, 7) y en ⚠ del tablero con [🛢 Respaldar ahora] / «nunca respaldada» [Configurar…]. **＋ Nuevo ▾ › 🛢 Respaldar todas**.
+  - Fuera por ahora: ↶ Restaurar desde una copia (se dibuja aparte, con cuidado) y respaldo automático cada N días (opción, apagada).
 - [ ] **12 · Buscador global por proyecto**: buscar en todas las partes de todos los proyectos (el índice FTS5 ya existe), con filtro por proyecto y por tipo de parte.
 
 **🖧 Compartir entre equipos (camino B; parte 1 hecha)** — 3 o 4 equipos por proyecto, misma red, carpeta compartida de Windows como carpeta común. Ejemplo: pruebas en una carpeta de red, calidad en un equipo, producción en otro, material en otro.
-- [ ] **Parte 2 · Abrir por la red** las carpetas de otro equipo:
-  - En 💽 Discos se añaden carpetas de red (`\\PC-CASA\proyectos`, `\\NAS\respaldos`, unidades `Z:`); allí también se buscan anclas (solo nombres).
-  - Estado nuevo «🌐 en red»: se ven, se abren en el Explorador, se leen y editan sus archivos, salen en el árbol, Flujo y Red.
-  - Git por la red solo de lectura (los commits, en su equipo o por el remoto); el índice de lo de red, solo nombres.
+
+Meta (2026-11-23): desde una sola PC (ej. PC-SISTEMAS) ver las 4 PC del proyecto, sus carpetas, notas y pendientes, y hacer commit/pull/push/merge en cualquiera de ellas, como en VS Code; varios programadores comparten el proyecto. **Camino elegido: mixto.** Carpetas compartidas (A) para ver y editar archivos y para la carpeta común; **DeskLens ↔ DeskLens** (B) para órdenes en otra PC y para un VPS. Orden por fases: parte 2 → alias y asignados → git con escritura en otra PC → emparejar → parte 3 y refresco en vivo.
+- [x] **Parte 2 · Abrir por la red** (hecha 2026-11-23; falta probarla con los equipos reales): ruta del otro equipo → `\\PC\recurso\…` por sus carpetas compartidas, «🌐 PC-X», git solo de lectura, 💽 Discos › 🌐 Carpetas de red.
+  - [ ] Índice: las 🌐 de otro equipo (traducidas, no registradas aquí) no entran al buscador; las ancladas en una carpeta de red añadida aquí entran solo con nombres. Decidir si las de otro equipo entran también con nombres.
 - [ ] **Parte 3 · Cambios a la vez**: si la ficha cambió en otro equipo mientras la tenías abierta, aviso con «Ver qué cambió» (⇆ Comparar) · «Quedarme con lo de PC-X» · «Guardar lo mío». Necesita un sello de versión por ficha. Las notas 💬 se guardan una a una.
 - [ ] **Parte 4 · Filtro del tablero por equipo**: «Todos · Con algo aquí · PC-CASA · …».
 - [ ] **Refresco en vivo**: ver lo que cambia otro equipo sin recargar (mirar la carpeta común cada pocos segundos).
 - [ ] **☑ Pendientes multiusuario** (pedido el 2026-11-22): que la lista de pendientes sirva para trabajar en red entre varias personas/equipos (quién lo anotó, quién lo hizo, cambios de otro equipo sin pisarse; va con la parte 3 y el refresco en vivo).
+  - **Alias por DeskLens**: «Ana · PC2» (nombre de la PC + alias que elige el usuario). Se usa en «anotó», «hecho por» y «asignado a».
+  - Campo **👤 asignado a** (los alias conocidos del proyecto), filtro **«Mis pendientes»**, y aviso al refrescar cuando te asignan uno.
+- [ ] **Parte 5 · Git con escritura en otra PC** (camino A): selector **«[PC2 «Pruebas» ▾]»** en ⎇ Git; commit, pull, push y merge sobre `\\PC2\…` ejecutando git en tu PC. Avisar y ofrecer `safe.directory` («dubious ownership»). Conflictos de merge, con el ⇆ comparador. Fila 🖥 Equipos en 📋 Proyecto: PC, alias, ruta, rama, estado (✔ limpio · ✎ cambios · ↓ por bajar · ○ sin conexión).
+- [ ] **Parte 6 · Emparejar DeskLens ↔ DeskLens** (camino B): DeskLens escucha también en la red local (hoy solo `127.0.0.1`, `desklens.pyw` comprueba el Host), **solo para equipos emparejados**. El emparejamiento se hace una vez con un código de 6 cifras que muestra la otra PC, y se guarda una clave por equipo. La regla del Firewall es solo para la red privada. Así las órdenes de git se ejecutan **en esa PC**, con sus credenciales; es rápido y sirve para un VPS. Una PC apagada sale gris y la orden avisa. Nunca se envían contraseñas.
 - [ ] **Probarlo con los equipos reales** y la carpeta compartida real (hasta ahora, dos equipos simulados en la copia aislada). Los equipos, con la misma versión de DeskLens.
 
 **Aparte**
@@ -610,6 +620,8 @@ Hecho hasta aquí: Fase 1 completa (1a y 1b), punto 7 de la Fase 2 (☑ Pendient
 - [ ] **«homeshape» en Entornos sin etapa** (sale «Etapa»): ordenarlo con 🚦 Ordenar entornos o sacarlo a Código.
 - [ ] **Renombrar una carpeta raíz** del proyecto desde DeskLens y ver que el árbol la sigue: sin probar (en la copia aislada DeskLens no deja renombrar fuera de lo añadido).
 - [ ] **Pasar lo de la rama `privado` a `publico`** (lo que se quiera publicar) y publicar versión (en `novedades.md` lo de después de v1.169 aún no tiene número).
+- [ ] **Activar el respaldo diario del organizador**: elegir el disco en ⚙ Ajustes › 🗂 Proyectos (hoy sin disco: nunca ha copiado fichas, anclas, notas ni pendientes; están solo en `G:\Atril\historial`).
+- [ ] **Borrar `main` en GitHub** cuando el usuario ponga `publico` como rama principal (Settings › Default branch); queda la marca local `respaldo-main`.
 
 ### Git mejorado tomando Sourcetree como base (acordado el 2026-11-18)
 No copiarlo: quedarse con sus fortalezas y corregir sus debilidades. Sencillo, pero para profesionales. Cada punto se dibuja en detalle y espera el «ok» antes de construirlo. Orden: panel 2 → 3 → 4 → 5 → 1, y después lo general.

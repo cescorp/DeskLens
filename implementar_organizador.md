@@ -865,7 +865,7 @@ Regla: **todo atajo nuevo se añade a `KEYS`** (⚙ Ajustes › Accesos por tecl
 ### 🖧 Compartir entre equipos · camino B (elegido 2026-11-22; parte 1 hecha)
 Ejemplo de uso: pruebas en una carpeta de red, calidad en un equipo, producción en otro y material en otro; 3 o 4 equipos por proyecto, en la misma red, con una carpeta compartida de Windows como carpeta común.
 - ✅ **Parte 1:** carpeta común y nombre del equipo (⚙ Ajustes › Proyectos) con resumen antes de unirse; fichas, notas, pendientes, historial y quitados en la carpeta común; cada equipo publica dónde ve cada ancla; las carpetas de otro equipo salen «🖧 en PC-X» (no son alerta); 🖧 en la barra; dejar de compartir trae una copia.
-- ⬜ **Parte 2:** buscar las anclas en carpetas de red (\\PC\recurso, unidades de red) desde 💽 Discos, para que esas carpetas se abran y se vean («🌐 en red»): Explorador, archivos, árbol; git solo de lectura por la red.
+- ✅ **Parte 2 (2026-11-23):** cada equipo publica su nombre de red y sus carpetas compartidas; la ruta del otro equipo se traduce a `\\PC\recurso\…` y, si su ancla responde, se usa como una carpeta tuya («🌐 PC-X»): Explorador, archivos, árbol, Flujo, Red, ⓘ. Git por la red solo de lectura. Sin respuesta en 2 s: «○ sin conexión». 💽 Discos › 🌐 Carpetas de red (a mano, con búsqueda de anclas) y unidades Z: con 🌐.
 - ⬜ **Parte 3:** aviso si la misma ficha cambió en otro equipo mientras la tenías abierta, con ⇆ Comparar.
 - ⬜ **Parte 4:** filtro del tablero por equipo.
 
