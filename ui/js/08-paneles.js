@@ -12,18 +12,18 @@ async function infoDialog(path) {
   const rows = list => '<dl>' + list.filter(([, v]) => v !== undefined && v !== null && v !== '')
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('') + '</dl>';
   const g = m.git, dot = `<span class="gd" data-g="${g.estado}"></span>`;
-  let html = `<b>Información · ${esc(m.nombre)}</b><h4>Archivo</h4>` + rows([
+  let html = `<b>Información · ${esc(m.nombre)}</b><h4>${m.carpeta ? 'Carpeta' : 'Archivo'}</h4>` + rows([
     ['Ruta', esc(m.ruta)],
     ['Tamaño', fmtSize(m.tam) + (m.lineas ? ` · ${m.lineas} líneas · ${m.palabras} palabras` : '')],
     ['Tipo', esc((m.extension || '(sin extensión)') + (m.codificacion ? ` · ${m.codificacion} · ${m.eol}` : ''))],
     ['Creado', fd(m.creado)], ['Modificado', fd(m.modificado)], ['Último acceso', fd(m.accedido)],
     ['Atributos', esc(m.atributos.join(', '))]]);
   const doc = Object.entries(m.documento);
-  if (doc.length) html += '<h4>Documento</h4>' + rows(doc.map(([k, v]) => [META_NAMES[k] || k, esc(String(iso(v)))]));
+  if (doc.length) html += `<h4>${m.carpeta ? 'Contenido' : 'Documento'}</h4>` + rows(doc.map(([k, v]) => [META_NAMES[k] || k, esc(String(iso(v)))]));
   html += '<h4>Git</h4>' + rows([
     ['Estado', `${dot} ${esc(g.texto)}`], ['Repositorio', g.repositorio && esc(g.repositorio)], ['Rama', g.rama && esc(g.rama)],
     ['Último commit', g.ultimo && esc(`${g.ultimo.hash} · ${g.ultimo.autor} · ${g.ultimo.fecha}`) + `<br><i>${esc(g.ultimo.mensaje || '')}</i>`],
-    ['Commits del archivo', g.repositorio && esc(g.commits)],
+    [m.carpeta ? 'Commits de la carpeta' : 'Commits del archivo', g.repositorio && esc(g.commits)],
     ['Añadido por', g.creado_por && esc(`${g.creado_por.autor} · ${g.creado_por.fecha}`)]]);
   html += '<h4>Índice de búsqueda</h4>' + rows([['Estado', esc(IDX_NAMES[m.indice.estado] || m.indice.estado)],
     ['Páginas leídas', m.indice.paginas], ['Indexado', m.indice.fecha && fd(m.indice.fecha)]]);

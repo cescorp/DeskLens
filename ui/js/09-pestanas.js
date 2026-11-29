@@ -508,6 +508,7 @@ function crumbParts(path) {
   return [p.nombre, ...path.slice(p.ruta.replace(/[\\/]$/, '').length).split(/[\\/]/).filter(Boolean)];
 }
 // items: [texto, fn, {title, disabled}] · '-' = separador · {head: 'texto'} = cabecera
+// · [texto, null, {sub: [items]}] = submenú ▸ (se abre al pasar el ratón, con → o Intro; ← o Esc lo cierran)
 // anchor: un elemento, o {x, y} (clic derecho)
 function openMenu(anchor, items, { search } = {}) {
   closeMenu();
@@ -517,6 +518,7 @@ function openMenu(anchor, items, { search } = {}) {
     if (it === '-') return Object.assign(document.createElement('hr'), { className: 'msep' });
     if (it.head) return Object.assign(document.createElement('div'), { className: 'mhead', textContent: it.head });
     if (it.el) { btns.push(it.btn); rows.push(it.el); it.el._btn = it.btn; return it.el; } // fila propia (p. ej. commit con ▸ archivos)
+    if (it[2]?.sub) { const b = subMenu(m, it[0], it[2]); btns.push(b); rows.push(b); return b; }
     const [t, fn, o = {}] = it, b = button(t, () => { closeMenu(); fn(); });
     if (o.html) b.innerHTML = o.html; // fila con formato (ya escapado por quien llama); el buscador sigue usando el texto
     Object.assign(b, { title: o.title || '', disabled: !!o.disabled });
@@ -525,7 +527,7 @@ function openMenu(anchor, items, { search } = {}) {
     btns.push(b); rows.push(b); return b;
   });
   m.addEventListener('keydown', e => { // ↑ ↓ entre opciones
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.target.closest('.msub')) return;
     const live = btns.filter(b => !b.hidden && !b.disabled && !b.closest('[hidden]')), i = live.indexOf(document.activeElement);
     e.preventDefault(); live[(i + (e.key === 'ArrowDown' ? 1 : -1) + live.length) % live.length]?.focus();
   });
@@ -545,6 +547,10 @@ function openMenu(anchor, items, { search } = {}) {
     setTimeout(() => q.focus());
   } else setTimeout(() => btns.find(b => !b.disabled)?.focus({ preventScroll: true }));
   m.append(...parts);
+  m.addEventListener('mouseover', e => { // pasar a una fila normal cierra el submenú abierto
+    const b = e.target.closest?.('button');
+    if (b?.parentElement === m && !b.classList.contains('msubb')) { m.querySelectorAll('.msub').forEach(x => x.hidden = true); m.querySelectorAll('.msubb.on').forEach(x => x.classList.remove('on')); }
+  });
   (document.querySelector('dialog[open]') || document.body).append(m); // dentro de un modal abierto, o quedaría debajo
   // m.place(): colocar (también de nuevo si el contenido cambia de tamaño con el menú abierto, p. ej. la lista de proyectos
   // de Git cuando llega su estado: al ensancharse, pegada por la derecha, se salía por la izquierda de la ventana)
@@ -565,6 +571,47 @@ function openMenu(anchor, items, { search } = {}) {
     addEventListener('blur', closeMenu, opt);
     addEventListener('keydown', e => e.key === 'Escape' && closeMenu(), opt);
   });
+}
+// Fila «texto ▸» de openMenu y su menú hijo (.msub, dentro de m: el clic fuera y closeMenu lo cierran con él).
+// Se abre a la derecha de la fila (o a la izquierda si no cabe); solo uno abierto a la vez.
+function subMenu(m, t, o) {
+  const b = Object.assign(document.createElement('button'), { className: 'msubb', title: o.title || '' });
+  b.append(t, Object.assign(document.createElement('span'), { className: 'msubf', textContent: '▸' }));
+  const s = document.createElement('div'); s.className = 'menu msub'; s.hidden = true;
+  const sb = [];
+  for (const it of o.sub) {
+    if (it === '-') { s.append(Object.assign(document.createElement('hr'), { className: 'msep' })); continue; }
+    if (it.head) { s.append(Object.assign(document.createElement('div'), { className: 'mhead', textContent: it.head })); continue; }
+    if (it.el) { s.append(it.el); sb.push(it.btn); continue; }
+    const [tt, fn, oo = {}] = it, x = button(tt, () => { closeMenu(); fn(); });
+    Object.assign(x, { title: oo.title || '', disabled: !!oo.disabled });
+    if (oo.danger) x.classList.add('mdanger');
+    if (oo.key) x.append(Object.assign(document.createElement('kbd'), { className: 'mkey', textContent: oo.key }));
+    s.append(x); sb.push(x);
+  }
+  m.append(s);
+  let t0;
+  const abrir = foco => {
+    clearTimeout(t0); m.querySelectorAll('.msub').forEach(x => { if (x !== s) x.hidden = true; });
+    m.querySelectorAll('.msubb.on').forEach(x => x !== b && x.classList.remove('on'));
+    s.hidden = false; b.classList.add('on');
+    const r = b.getBoundingClientRect(), w = s.offsetWidth, h = s.offsetHeight;
+    s.style.left = (r.right + w + 2 > innerWidth ? Math.max(4, r.left - w - 2) : r.right + 2) + 'px';
+    s.style.top = Math.max(4, Math.min(r.top - 5, innerHeight - h - 4)) + 'px';
+    if (foco) sb.find(x => !x.disabled)?.focus();
+  };
+  const cerrar = () => { s.hidden = true; b.classList.remove('on'); };
+  const luego = () => { clearTimeout(t0); t0 = setTimeout(() => { if (!s.matches(':hover') && !b.matches(':hover')) cerrar(); }, 250); };
+  b.onmouseenter = () => abrir(false); b.onmouseleave = luego;
+  s.onmouseenter = () => clearTimeout(t0); s.onmouseleave = luego;
+  b.onclick = () => abrir(true);
+  b.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); abrir(true); } };
+  s.addEventListener('keydown', e => {
+    const live = sb.filter(x => !x.disabled), i = live.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); live[(i + (e.key === 'ArrowDown' ? 1 : -1) + live.length) % live.length]?.focus(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(); b.focus(); }
+  });
+  return b;
 }
 addEventListener('keydown', e => { // Ctrl+P: la impresión de DeskLens (hoja, márgenes, ajuste de imágenes) en vez de la del navegador
   if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p' && cur && !modalOpen() && $('#exp').hidden) { e.preventDefault(); printDialog(cur); }

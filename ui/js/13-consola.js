@@ -40,21 +40,6 @@ async function runFile(path, f, dbg = false) {
   launch(again, f.nombre, f.ejecutar.texto, f.ejecutar.carpeta, path);
 }
 
-// Ejecutar las pruebas del proyecto con el comando detectado o el guardado (se recuerda el que se confirme).
-async function runTests(path, name) {
-  const t = await api('/api/pruebas?ruta=' + encodeURIComponent(path));
-  let comando = t.comando;
-  if (!comando || !noAsk.has('pruebas:' + path)) {
-    const note = t.guardado ? '' : comando ? 'Comando detectado: corrígelo si hace falta. Se recordará para este proyecto.'
-      : 'No se detectó un comando de pruebas. Escríbelo (por ejemplo: php artisan test). Se recordará.';
-    const r = await runDialog('Ejecutar pruebas · ' + name, comando, path, true, note);
-    if (!r) return;
-    comando = r.comando;
-    if (r.skip) noAsk.add('pruebas:' + path);
-  }
-  launch(() => api('/api/pruebas', { ruta: path, comando }), 'Pruebas · ' + name, comando, path, path);
-}
-
 // Arranca un proceso en el servidor y crea su pestaña en la consola; poll() va trayendo la salida.
 async function launch(start, label, cmd, cwd, ruta, onDone = null) {
   let res;
@@ -105,7 +90,7 @@ function closeRun(r) {
 function drawRuns() {
   drawRunTabs();
   const O = $('#out'); O.innerHTML = '';
-  if (!curRun) O.innerHTML = '<span class="cmd">Aquí aparece la salida. Usa ▶ en un archivo ejecutable o "Ejecutar pruebas" en el ⋮ de un proyecto.</span>';
+  if (!curRun) O.innerHTML = '<span class="cmd">Aquí aparece la salida. Usa ▶ en un archivo ejecutable.</span>';
   else { O.append(Object.assign(document.createElement('span'), { className: 'cmd', textContent: `$ ${curRun.cmd}   (${curRun.cwd})\n` })); appendOut(curRun.trozos); }
   drawRunBar();
 }

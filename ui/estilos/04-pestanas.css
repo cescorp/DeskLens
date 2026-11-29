@@ -128,6 +128,10 @@ dialog#dlg.cmp[open]{display:flex}
 .menu .vrow{border-left:3px solid transparent;border-radius:4px;min-width:460px;max-width:640px}
 .menu .vhead{position:relative} /* el enlace de archivos va encima de la 2.ª línea de la fila, a la derecha */
 .menu>*{flex-shrink:0}
+/* submenú ▸ (openMenu › subMenu): fila con flecha a la derecha y menú hijo fijo al lado */
+.menu .msubb{display:flex;align-items:center;gap:12px}.menu .msubb .msubf{margin-left:auto;color:var(--muted);font-size:11px}
+.menu .msubb.on{background:var(--hover)}
+.menu.msub{z-index:21}.menu.msub[hidden]{display:none}
 .menu .vrow.on{border-left-color:var(--accent);background:var(--active)}
 .menu .vmain{display:flex;flex-direction:column;align-items:stretch;gap:1px;text-align:left;padding:4px 10px;width:100%;min-width:0}
 .menu .vt{display:flex;gap:6px;align-items:baseline}.menu .vt b{flex:0 1 auto;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--ink)}

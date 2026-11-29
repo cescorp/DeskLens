@@ -62,38 +62,23 @@ function nodeEl(name, path, isDir, removable, git, it = {}) {
   el.innerHTML = `<span class="chev">${isDir ? '›' : ''}</span>${fileIcon(name, isDir)}<span class="n"></span>` +
     (k.lock && !isDir ? '<span title="Archivo sensible">🔒</span>' : '') + (isDir ? dirCount(it.n) : '') +
     // archivos: punto con el estado de git; al pasar el ratón se cambia por (i) = información
-    (!isDir ? `<span class="gd" data-g="${git || 'sin_git'}" title="${GIT_TXT[git || 'sin_git']}"></span><button class="ib" title="Información del archivo">i</button>` : '') +
-    (removable ? (isDir ? '<span class="x" title="Opciones del proyecto">⋮</span>' : '<span class="x" title="Quitar de DeskLens">✕</span>') : '');
+    (!isDir ? `<span class="gd" data-g="${git || 'sin_git'}" title="${GIT_TXT[git || 'sin_git']}"></span><button class="ib" title="Información del archivo">i</button>` : '');
   setName(el.querySelector('.n'), name, !isDir);
   if (k.lock && !isDir) el.classList.add('lock');
   if (!isDir && /\.bak$/i.test(name)) el.classList.add('bak');
-  const remove = async () => await ask('Quitar de DeskLens', `¿Quitar «${name}» de DeskLens?\nNo se borra nada del disco.`, ['Quitar', 'Cancelar'], { danger: true }) === 'Quitar' && api('/api/quitar', { ruta: removable }).then(loadSide);
   el.oncontextmenu = e => {
     e.preventDefault();
     if (tsel.size > 1 && tsel.has(path)) return selMenu({ x: e.clientX, y: e.clientY }); // sobre la selección: menú del grupo
     if (tsel.size) { tsel.clear(); treeMarks(); }
-    nodeMenu({ x: e.clientX, y: e.clientY }, path, isDir, git);
+    nodeMenu({ x: e.clientX, y: e.clientY }, path, isDir, git, [], removable);
   };
   el.onmousedown = e => (e.shiftKey || e.ctrlKey) && e.preventDefault(); // Shift+clic no selecciona texto
   el.onclick = e => {
     if (e.target.tagName === 'INPUT') return; // escribiendo el nombre nuevo (F2)
-    if ((e.shiftKey || e.ctrlKey) && !e.target.closest('.ib, .x')) return treeSelect(el, e.shiftKey ? 'tramo' : 'uno');
+    if ((e.shiftKey || e.ctrlKey) && !e.target.closest('.ib')) return treeSelect(el, e.shiftKey ? 'tramo' : 'uno');
     tsel.clear(); tanchor = path;
     kcur = path; treeMarks(); // el cursor del teclado sigue al clic
     if (e.target.classList.contains('ib')) return nodeMenu(e.target, path, isDir, git);
-    if (e.target.classList.contains('x')) {
-      if (!isDir) return remove();
-      const o = sortOf(path), setSort = m => { const all = sortMap(); all[path] = m; LS('desklens.orden', JSON.stringify(all)); loadSide(); };
-      return openMenu(e.target, [['Nuevo archivo aquí', () => newInline('archivo', path)], ['Nueva carpeta aquí', () => newInline('carpeta', path)],
-        ['✎ Nombre en DeskLens…', () => renameProject(path), { title: 'Cómo se ve este proyecto en DeskLens; la carpeta no cambia' }],
-        ...(window.orgComoProyecto ? [[window.orgDentro?.(path) ? '🗂 Ir al proyecto' : '🗂 Abrir como proyecto', () => window.orgComoProyecto(path),
-          { title: 'La carpeta entera pasa a ser un proyecto del organizador (o, si ya lo es, se abre)' }]] : []),
-        ['Ejecutar pruebas', () => runTests(path, name)], ['＞ Terminal aquí', () => openTerminal(path)],
-        ['Mostrar en carpeta', () => api('/api/mostrar', { ruta: path })], ['Quitar de DeskLens', remove],
-        '-', { head: 'Ordenar (carpetas primero)' },
-        sortRow('Alfabético', 'alfa', o, setSort, 'asc', [['asc', '↑', 'Ascendente: de la A a la Z'], ['desc', '↓', 'Descendente: de la Z a la A']]),
-        sortRow('Fecha modificación', 'fecha', o, setSort, 'desc', [['asc', '↑', 'Ascendente: lo más antiguo primero'], ['desc', '↓', 'Descendente: lo más reciente primero']])]);
-    }
     if (isDir) { selDir = path; markActive(); return toggle(el); } // la carpeta elegida recibe lo nuevo
     selDir = null; // elegido un archivo: lo nuevo va en su carpeta (targetDir), no en la última carpeta pulsada
     openTab(path);
@@ -453,30 +438,47 @@ function relPath(path) { // al proyecto, o el nombre si es suelto
   const p = side.proyectos.find(x => under(path, x.ruta));
   return p ? path.slice(p.ruta.replace(/[\\/]$/, '').length + 1) : path.split(/[\\/]/).pop();
 }
-// git: estado conocido (árbol) o null si no se sabe (pestaña: se mira en el árbol si está a la vista); extra: opciones de la pestaña
-function nodeMenu(anchor, path, isDir, git, extra = []) {
+// Menú del clic derecho (árbol, pestañas, Git), agrupado en submenús ▸. git: estado conocido (árbol) o null si no se
+// sabe (se mira en el árbol si está a la vista); extra: opciones de la pestaña; quitar: ruta con la que está en la lista de
+// DeskLens (proyecto o suelto) → «Quitar de DeskLens»
+function nodeMenu(anchor, path, isDir, git, extra = [], quitar = null) {
   const name = path.split(/[\\/]/).pop() || path, rel = relPath(path);
   const g = git ?? document.querySelector(`aside .node[data-path="${CSS.escape(path)}"] .gd`)?.dataset.g ?? null;
-  const copy = [['⧉  Copiar nombre', () => copyText(name, 'Nombre copiado'), { title: name }],
-    ['⧉  Copiar ruta', () => copyText(path, 'Ruta copiada'), { title: path }],
-    ['⧉  Copiar ruta relativa', () => copyText(rel, 'Ruta relativa copiada'), { title: rel }],
-    ['📁  Mostrar en carpeta', () => api('/api/mostrar', { ruta: path }).catch(e => ask('Mostrar en carpeta', e.message, ['Entendido'])), { title: 'Abrir el explorador de archivos con el archivo marcado' }]];
-  const trash = ['🗑  Eliminar (a la papelera)', () => trashPath(path, isDir), { title: 'Enviar a la papelera de reciclaje: se puede recuperar desde allí' }];
-  if (isDir) return openMenu(anchor, [{ head: name }, ['ⓘ  Información…', () => infoDialog(path)], '-',
-    ['＋  Nuevo archivo aquí', () => newInline('archivo', path)], ['＋  Nueva carpeta aquí', () => newInline('carpeta', path)], '-', ...copy,
-    ...(side.proyectos.some(p => p.ruta === path) ? [] : ['-', trash])]); // la carpeta de un proyecto se quita con «Quitar de DeskLens»
+  const raiz = isDir && side.proyectos.some(p => p.ruta === path);
+  const copiar = ['⧉  Copiar', null, { sub: [['Nombre', () => copyText(name, 'Nombre copiado'), { title: name }],
+    ['Ruta', () => copyText(path, 'Ruta copiada'), { title: path }],
+    ['Ruta relativa', () => copyText(rel, 'Ruta relativa copiada'), { title: rel }]] }];
+  const mostrar = ['📁  Mostrar en carpeta', () => api('/api/mostrar', { ruta: path }).catch(e => ask('Mostrar en carpeta', e.message, ['Entendido'])), { title: 'Abrir el explorador de archivos con ' + (isDir ? 'la carpeta' : 'el archivo') + ' marcado' }];
+  const info = ['ⓘ  Información…', () => infoDialog(path)];
+  const fuera = [];
+  if (quitar) fuera.push(['✕  Quitar de DeskLens', async () => await ask('Quitar de DeskLens', `¿Quitar «${name}» de DeskLens?\nNo se borra nada del disco.`, ['Quitar', 'Cancelar'], { danger: true }) === 'Quitar' && api('/api/quitar', { ruta: quitar }).then(loadSide), { danger: true, title: 'Sale de la lista de DeskLens; no se borra nada del disco' }]);
+  if (!raiz) fuera.push(['🗑  Eliminar (a la papelera)', () => trashPath(path, isDir), { danger: true, title: 'Enviar a la papelera de reciclaje: se puede recuperar desde allí' }]);
+  if (isDir) {
+    const o = sortOf(path), proy = side.proyectos.find(p => under(path, p.ruta));
+    const setSort = m => { const all = sortMap(); all[proy.ruta] = m; LS('desklens.orden', JSON.stringify(all)); loadSide(); };
+    const orden = proy ? [['⇅  Ordenar', null, { sub: [{ head: 'Carpetas primero' },
+      sortRow('Alfabético', 'alfa', o, setSort, 'asc', [['asc', '↑', 'Ascendente: de la A a la Z'], ['desc', '↓', 'Descendente: de la Z a la A']]),
+      sortRow('Fecha modificación', 'fecha', o, setSort, 'desc', [['asc', '↑', 'Ascendente: lo más antiguo primero'], ['desc', '↓', 'Descendente: lo más reciente primero']])] }]] : [];
+    const comoProy = raiz && window.orgComoProyecto ? [[window.orgDentro?.(path) ? '🗂  Ir al proyecto' : '🗂  Abrir como proyecto', () => window.orgComoProyecto(path),
+      { title: 'La carpeta entera pasa a ser un proyecto del organizador (o, si ya lo es, se abre)' }]] : [];
+    return openMenu(anchor, [{ head: name }, ...comoProy, info, '-',
+      ['＋  Nuevo', null, { sub: [['Archivo aquí', () => newInline('archivo', path)], ['Carpeta aquí', () => newInline('carpeta', path)]] }],
+      copiar, ...orden, '-', mostrar, ['＞  Terminal aquí', () => openTerminal(path)],
+      ...(raiz ? [['✎  Nombre en DeskLens…', () => renameProject(path), { title: 'Cómo se ve este proyecto en DeskLens; la carpeta no cambia' }]] : []),
+      ...(fuera.length ? ['-', ...fuera] : [])]);
+  }
+  const otro = otherPath() && otherPath() !== path ? otherPath() : null;
   openMenu(anchor, [{ head: g ? `${name} · ${GIT_TXT[g]}` : name }, ...extra,
-    ['ⓘ  Información…', () => infoDialog(path)],
-    ['⇆  Comparar versiones (git)…', () => compareDialog(path), g === 'sin_git' ? { disabled: true, title: 'Sin git: este archivo no está en un repositorio' } : { title: 'Ver y comparar sus commits en 2 o 3 columnas' }],
-    ['⇆  Comparar con otro archivo…', () => comparePick(anchor, path), { title: 'Elegir otro archivo y ver sus diferencias en colores' }],
-    ...(otherPath() && otherPath() !== path ? [['⇆  Comparar con el otro lado', () => compareFiles(path, otherPath()), { title: otherPath() }]] : []),
-    '-',
     ['📄  Abrir', () => openTab(path, true)],
-    ...openWithItems(path),
-    ['✎  Editar', () => editPath(path)],
+    ['↗  Abrir con', null, { sub: openWithItems(path).map(([t, fn, o]) => [t.replace(/^↗\s*/, ''), fn, o]) }],
+    ['✎  Editar', () => editPath(path)], info, '-',
+    ['⇆  Comparar', null, { sub: [
+      ['Versiones (git)…', () => compareDialog(path), g === 'sin_git' ? { disabled: true, title: 'Sin git: este archivo no está en un repositorio' } : { title: 'Ver y comparar sus commits' }],
+      ['Con otro archivo…', () => comparePick(anchor, path), { title: 'Elegir otro archivo y ver sus diferencias en colores' }],
+      ...(otro ? [['Con el otro lado', () => compareFiles(path, otro), { title: otro }]] : [])] }],
     ['📎  Adjuntar al chat', () => { setIA(true); dropPath(path); }, { title: 'Lo mismo que arrastrarlo al panel de IA' }],
     ['🖨  Imprimir…', () => printDialog(path), canPrint(path) ? { key: 'Ctrl+P' } : { disabled: true, title: 'Audio, vídeo y fuentes no se imprimen' }],
-    '-', ...copy, '-', trash]);
+    '-', copiar, mostrar, '-', ...fuera]);
 }
 // Nombre de un proyecto en DeskLens (útil con dos carpetas que se llaman igual); vacío: el de la carpeta
 async function renameProject(path) {

@@ -1,6 +1,11 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.173 · 2026-11-29 · Un solo menú (clic derecho), ordenado por grupos
+- Las carpetas de proyecto y los archivos sueltos ya no llevan ⋮ ni ✕: todo está en el clic derecho, y el nombre tiene más sitio.
+- El menú va por grupos que se despliegan al pasar el ratón (＋ Nuevo ▸, ⧉ Copiar ▸, ⇅ Ordenar ▸, ⇆ Comparar ▸, ↗ Abrir con ▸); con el teclado, → abre el grupo y ← vuelve.
+- «ⓘ Información» de una carpeta ya funciona (enseña tamaño total, archivos y carpetas). Se quitó «Ejecutar pruebas».
+
 ## v1.172 · 2026-11-29 · 🗂 Abrir como proyecto desde la barra lateral
 - En el ⋮ (clic derecho) de un proyecto de la barra lateral, «🗂 Abrir como proyecto» convierte la carpeta entera en un proyecto del organizador y entra en él directamente.
 - Si ya es un proyecto, la opción se llama «🗂 Ir al proyecto» y solo lo abre.

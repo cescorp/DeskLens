@@ -4528,33 +4528,50 @@ def file_meta(path):
     info = {"nombre": p.name, "ruta": str(p), "tam": st.st_size, "extension": ext,
             "creado": getattr(st, "st_birthtime", st.st_ctime), "modificado": st.st_mtime, "accedido": st.st_atime,
             "atributos": [n for bit, n in ((1, "solo lectura"), (2, "oculto"), (4, "sistema")) if attrs & bit] or ["normal"]}
-    text, enc, trunc = read_text(p)
-    if text is not None:
-        info.update(codificacion=enc, eol="CRLF" if "\r\n" in text else "LF", lineas=text.count("\n") + 1,
-                    palabras=len(text.split()), truncado=trunc)
-    doc = {}
-    try:
-        if ext in (".docx", ".xlsx", ".pptx"):
-            with zipfile.ZipFile(p) as z:
-                core = ET.fromstring(z.read("docProps/core.xml"))
-            for el in core:
-                tag = el.tag.split("}")[1]
-                if el.text and tag in ("creator", "lastModifiedBy", "title", "subject", "created", "modified", "revision"):
-                    doc[tag] = el.text
-        elif ext == ".pdf":
-            raw = p.read_bytes() if st.st_size < 60_000_000 else b""
-            doc = {k: _pdf_str(raw, k.encode()) for k in ("Title", "Author", "Creator", "Producer", "CreationDate", "ModDate")}
-            doc = {k: v for k, v in doc.items() if v}
-            doc["Páginas"] = len(re.findall(rb"/Type\s*/Page(?![sA-Za-z])", raw)) or None
-        elif ext in (".png", ".gif", ".jpg", ".jpeg", ".bmp", ".webp"):
-            with open(p, "rb") as f:
-                size = image_size(f.read(512_000))
-            if size:
-                doc["Dimensiones"] = f"{size[0]} × {size[1]} px"
-    except (OSError, KeyError, zipfile.BadZipFile, ET.ParseError, ValueError):
-        pass
+    if p.is_dir():  # carpeta: sin texto ni propiedades de documento; tamaño total y lo que contiene (tope de 3 s)
+        tam, arch, carp, fin, corto = 0, 0, 0, time.time() + 3, False
+        for raiz, dirs, files in os.walk(p):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            carp += len(dirs); arch += len(files)
+            for n in files:
+                try:
+                    tam += os.stat(os.path.join(raiz, n)).st_size
+                except OSError:
+                    pass
+            if time.time() > fin:
+                corto = True
+                break
+        mas = " o más" if corto else ""
+        info.update(tam=tam, extension="(carpeta)", carpeta=True)
+        doc = {"Archivos": f"{arch:,}".replace(",", ".") + mas, "Carpetas": f"{carp:,}".replace(",", ".") + mas}
+    else:
+        text, enc, trunc = read_text(p)
+        if text is not None:
+            info.update(codificacion=enc, eol="CRLF" if "\r\n" in text else "LF", lineas=text.count("\n") + 1,
+                        palabras=len(text.split()), truncado=trunc)
+        doc = {}
+        try:
+            if ext in (".docx", ".xlsx", ".pptx"):
+                with zipfile.ZipFile(p) as z:
+                    core = ET.fromstring(z.read("docProps/core.xml"))
+                for el in core:
+                    tag = el.tag.split("}")[1]
+                    if el.text and tag in ("creator", "lastModifiedBy", "title", "subject", "created", "modified", "revision"):
+                        doc[tag] = el.text
+            elif ext == ".pdf":
+                raw = p.read_bytes() if st.st_size < 60_000_000 else b""
+                doc = {k: _pdf_str(raw, k.encode()) for k in ("Title", "Author", "Creator", "Producer", "CreationDate", "ModDate")}
+                doc = {k: v for k, v in doc.items() if v}
+                doc["Páginas"] = len(re.findall(rb"/Type\s*/Page(?![sA-Za-z])", raw)) or None
+            elif ext in (".png", ".gif", ".jpg", ".jpeg", ".bmp", ".webp"):
+                with open(p, "rb") as f:
+                    size = image_size(f.read(512_000))
+                if size:
+                    doc["Dimensiones"] = f"{size[0]} × {size[1]} px"
+        except (OSError, KeyError, zipfile.BadZipFile, ET.ParseError, ValueError):
+            pass
     info["documento"] = {k: v for k, v in doc.items() if v}
-    repo = git_root(p.parent)
+    repo = git_root(p if p.is_dir() else p.parent)
     if repo:
         rel = str(p.relative_to(repo)).replace("\\", "/")
         last = git_run(repo, "log", "-1", "--format=%h\x1f%an\x1f%ad\x1f%s", "--date=format:%d/%m/%Y %H:%M", "--", rel)
