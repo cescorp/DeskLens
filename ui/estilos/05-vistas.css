@@ -81,7 +81,9 @@ dialog#dlg.fcmp[open]{display:flex}
 .code .nl.can{cursor:pointer}.code .nl.can:hover,.code .nl.can:hover .fd{color:var(--accent)}.code .nl .fd::before{content:"▾"}.code .nl.off .fd::before{content:"▸";color:var(--accent)}
 .code .hid{display:none}
 /* fila bajo el ratón (lectura): número + línea hasta el borde; :where para no tapar la línea de depuración ni la marca de «Ir a» */
-.code pre:last-child{flex:1}:where(.code .cl.hov,.code .nl.hov){background:var(--hover)}.code .nl.hov{color:var(--accent)}
+.code pre:last-child{flex:1}
+/* Alt+Z en lectura: líneas partidas (el alto de cada número lo pone codeView con el de su línea) */
+.code.wrap pre:last-child{min-width:0}.code.wrap .cl{white-space:pre-wrap;overflow-wrap:anywhere}.code.wrap .nl{box-sizing:border-box}:where(.code .cl.hov,.code .nl.hov){background:var(--hover)}.code .nl.hov{color:var(--accent)}
 :where(.page) :is(p,h1,h2,h3,h4,h5,h6,blockquote,pre,tr,.cell):hover,:where(.page) li:hover:not(:has(li:hover)){background:var(--hover);border-radius:4px}
 table.grid tr:hover td{background:var(--hover)}
 /* fusión: aviso en la vista Git, vista previa, elegir versión, diferencias y resumen. Cada botón lleva debajo qué hará */

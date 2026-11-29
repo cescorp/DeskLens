@@ -1,6 +1,14 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.184 · 2026-11-29 · Lectura donde la dejaste y menos grupos de pestañas
+- Markdown, Word, tablas y notebooks recuerdan hasta dónde bajaste, aunque cierres la pestaña o DeskLens.
+- El grupo de color de un proyecto solo aparece cuando tienes 3 o más pestañas suyas abiertas; con una o dos van sueltas.
+
+## v1.183 · 2026-11-29 · Alt+Z también al leer, y cada archivo vuelve a donde lo dejaste
+- Alt+Z (ajuste de línea) ya parte las líneas largas también cuando lees código, no solo al editar.
+- Cada archivo recuerda dónde estabas (la línea a la vista y el cursor), aunque cierres la pestaña o DeskLens: al abrirlo, vuelves ahí.
+
 ## v1.182 · 2026-11-29 · Clic derecho de la pestaña, por grupos
 - El menú de una pestaña es el del explorador, con dos grupos más: «🗂 Pestaña ▸» (cambiar nombre, duplicar) y «▣ Grupo ▸» (añadir a un grupo, quitar). «Cerrar pestaña» y «Cerrar las demás» están al final, sin abrir nada.
 

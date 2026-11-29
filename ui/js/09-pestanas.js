@@ -304,8 +304,10 @@ function groupOf(p) {
   if (p in tg) { const g = tg[p]; return g && (g.startsWith('p:') || grp[g]) ? g : null; } // a mano, o sacada a propósito ('')
   if (AJ.pestanas_por_proyecto === false || isVirtual(p)) return null;
   const pr = side.proyectos.find(x => under(p, x.ruta));
-  return pr ? 'p:' + pr.ruta : null;
+  // el grupo de un proyecto aparece solo con GRUPO_MIN o más pestañas suyas abiertas en este lado (una o dos, sueltas)
+  return pr && tabs.filter(q => !(q in tg) && !isVirtual(q) && under(q, pr.ruta)).length >= GRUPO_MIN ? 'p:' + pr.ruta : null;
 }
+const GRUPO_MIN = 3;
 // nombre, color y si está plegado; los de proyecto salen del proyecto (color fijo según su ruta) hasta que se cambian
 function gInfo(id) {
   const g = grp[id] || {};
@@ -870,6 +872,7 @@ async function render() {
     return pdfReadView(V, f);
   }
   if (iedit?.path === path) return imageEditView(V, f);
+  vistaScroll(V, path, seq);
   if (IMG.has(k.ext) && !showSrc) return V.insertAdjacentHTML('beforeend', `<div class="media"><img src="${raw(f.ruta)}" alt=""></div>`);
   if (AUD.has(k.ext)) return V.insertAdjacentHTML('beforeend', `<div class="media"><audio controls src="${raw(f.ruta)}"></audio></div>`);
   if (VID.has(k.ext)) return V.insertAdjacentHTML('beforeend', `<div class="media"><video controls src="${raw(f.ruta)}"></video></div>`);
@@ -881,6 +884,25 @@ async function render() {
   if (HTML.has(k.ext)) { V.className = 'flush'; return V.append(frame(raw(f.ruta))); }
   if (k.ext in TABLE) return tableView(V, f.texto, TABLE[k.ext]);
   if (k.ext === 'ipynb') return notebookView(V, f.texto, dir);
+}
+
+// Desplazamiento de las vistas en lectura (Markdown, Word, tablas, notebooks…), por archivo y aunque cierres la pestaña o
+// DeskLens («sy» en posStore). El código en lectura recuerda su línea (codeView) y el PDF su página: aquí no se tocan.
+// Lo que carga tarde (imágenes, Word) alarga la página: se vuelve a poner durante 3 s salvo que ya te hayas movido.
+function vistaScroll(V, path, seq) {
+  if (isUntitled(path)) return;
+  const sy = posGet(path)?.sy || 0, t0 = Date.now();
+  let tuyo = false, iv = 0;
+  const fuera = () => !live(seq) || V.querySelector('.code, iframe.full, .CodeMirror');
+  const restaurando = () => sy && !tuyo && Date.now() - t0 < 3000;
+  requestAnimationFrame(() => {
+    if (fuera()) return;
+    const poner = () => { if (restaurando() && !fuera()) { if (Math.abs(V.scrollTop - sy) > 2) V.scrollTop = sy; } else clearInterval(iv); };
+    poner(); if (sy) iv = setInterval(poner, 150);
+    V.onwheel = V.onkeydown = V.onpointerdown = () => { tuyo = true; };
+    // mientras se restaura no se guarda (la página aún corta recortaría la posición)
+    V.onscroll = () => { if (live(seq) && !restaurando()) posSave(path, { sy: Math.round(V.scrollTop) }); };
+  });
 }
 
 const button = (t, fn) => Object.assign(document.createElement('button'), { textContent: t, onclick: fn });

@@ -1,6 +1,14 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · Scroll de las vistas en lectura; grupo de proyecto desde 3 pestañas
+`09-pestanas.js › vistaScroll(V, path, seq)` (lo llama `render` antes de imagen, audio, vídeo, fuente, Word, Markdown, tabla y notebook): guarda `sy` en `posStore` al desplazarse y lo pone al abrir; reintenta cada 150 ms durante 3 s (imágenes y Word alargan la página) salvo que muevas tú (rueda, tecla, clic), y mientras restaura no guarda (evita guardar una posición recortada). No actúa si la vista es `.code` (recuerda su línea), `iframe.full` (HTML/PDF de Edge, aislados) o el editor. `groupOf`: el grupo automático del proyecto solo con `GRUPO_MIN` = 3 pestañas suyas (sin grupo a mano) en ese lado; texto del ajuste `pestanas_por_proyecto` al día. Probado en copia aislada: 1, 2 y 3 pestañas del vault (grupo solo con 3); `largo.md` a 1500 px → cerrar y reabrir, y recargar la ventana → 1500.
+
+## 2026-11-29 · Alt+Z en lectura y posición del cursor por archivo
+Fallo: Alt+Z cambiaba `desklens.wrap` y avisaba «activado», pero `codeView` (código en lectura) nunca lo aplicaba; el editor y el comparador sí. `10-editor.js`: `codeWrap` (como `cmpWrap`) lo llama `toggleWrap`; `codeView` pone `.code.wrap` y da a cada `.nl` el alto de su `.cl` (se mide todo y luego se escribe; `ResizeObserver` si cambia el ancho). CSS en `05-vistas.css`.
+Repaso con teclas reales (CDP) en la copia aislada, todo bien: Alt+↑/↓, Shift+Alt+↓, Ctrl+Shift+K, Ctrl+D, Ctrl+Alt+↓, Esc, Ctrl+Z, Ctrl+Shift+L, Ctrl+F (+F3, Esc), Ctrl+H, Ctrl+G, Ctrl+A, Ctrl+S, Alt+Z en el editor. Ctrl+Shift+[ / ] no se puede mandar con la herramienta (keyCode 0); con un evento con keyCode 219/221 pliega y despliega.
+Posición: `posStore/posGet/posSave` (`localStorage` «desklens.cursor»: ruta → `{l, c, t, u}`, 500 más recientes; los cambios pendientes se juntan y se guardan a los 400 ms o al cerrar, `pagehide`). `editorView` la recupera al crear el editor (también al volver a una pestaña en edición) y la guarda en `cursorActivity`/`scroll`; `codeView` desplaza a `t` y deja `l` como línea elegida para «Editar»; `startEdit` usa la columna guardada si es la misma línea. Probado: lectura (cerrar y reabrir la pestaña), editor (cambiar de pestaña y volver: 65:8) y recargar la ventana → «Editar» en 65:8.
+
 ## 2026-11-29 · Menú de la pestaña agrupado (v1.182)
 `02-barra.js › nodeMenu`: en archivos, `ctx.medio` (antes de ⇆ Comparar) y `ctx.cierre` (al final, antes de Eliminar). `09-pestanas.js` (clic derecho de la pestaña): `nodeMenu(…, { modulo: 'pestana', medio: [🗂 Pestaña ▸ (Cambiar nombre, Duplicar a la derecha / abajo), ▣ Grupo ▸ (gTabItems sin separadores ni el icono)], cierre: [Cerrar pestaña, Cerrar las demás] })`; las virtuales (web, sin guardar) llevan solo esos dos submenús y cerrar. El explorador no cambia. Probado en la copia aislada.
 

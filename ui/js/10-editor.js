@@ -8,7 +8,8 @@ function startEdit(path, f) {
   (path === cur ? render() : Promise.resolve()).then(() => {
     if (at && editorCM) setTimeout(() => {
       const cm = editorCM, last = cm.lineCount() - 1, top = Math.min(at.top, last), line = Math.min(at.line ?? at.top, last);
-      cm.scrollTo(null, cm.heightAtLine(top, 'local')); cm.setCursor(line, 0); cm.focus();
+      const sp = posGet(path); // la misma línea que dejaste: también su columna
+      cm.scrollTo(null, cm.heightAtLine(top, 'local')); cm.setCursor(line, sp && sp.l === line ? sp.c || 0 : 0); cm.focus();
     });
     staleOthers(path); // primero este lado: el otro se enlaza a su editor
   });
@@ -208,6 +209,12 @@ function editorView(V, ed, name, path) {
   // ↶; cada lado con su cursor y su desplazamiento)
   const twin = panes.find((p, i) => i !== active && p.cur === path && p.editorCM?.getWrapperElement().isConnected)?.editorCM;
   if (twin) cm.swapDoc(twin.getDoc().linkedDoc({ sharedHist: true }));
+  // cursor y desplazamiento donde los dejaste (también tras cerrar la pestaña o DeskLens); si vienes de leer, startEdit
+  // lo pone después en la línea que mirabas. Se guardan al moverte (posSave espera a que te quedes quieto).
+  const sp = posGet(path), last = cm.lineCount() - 1;
+  if (sp) { cm.setCursor(Math.min(sp.l ?? sp.t ?? 0, last), sp.c || 0); cm.scrollTo(null, cm.heightAtLine(Math.min(sp.t ?? 0, last), 'local')); }
+  const posAqui = () => { const c = cm.getCursor(); posSave(path, { l: c.line, c: c.ch, t: cm.lineAtHeight(cm.getScrollInfo().top, 'local') }); };
+  cm.on('cursorActivity', posAqui); cm.on('scroll', posAqui);
   // plegado: se guarda al plegar o desplegar; al abrir, se recupera cuando el modo ya cargó (lo usa para encontrar el bloque)
   const foldList = () => cm.getAllMarks().filter(m => m.__isFold).map(m => m.find()?.from.line).filter(l => l != null).map(l => [l, cm.getLine(l).trim()]);
   let foldReady = false; const foldKeep = () => { if (foldReady && !isUntitled(path)) foldSave(path, foldList()); };
@@ -411,9 +418,10 @@ CodeMirror.defineInitHook(cm => {
 });
 const wrapOn = () => LS('desklens.wrap') === '1';
 let cmpWrap = null; // el comparador abierto se vuelve a dibujar con el ajuste nuevo
+let codeWrap = null; // el visor de código en lectura (codeView) también parte las líneas
 function toggleWrap() {
   const on = !wrapOn(); LS('desklens.wrap', on ? '1' : '');
-  editorCM?.setOption('lineWrapping', on); cmpWrap?.();
+  editorCM?.setOption('lineWrapping', on); cmpWrap?.(); codeWrap?.();
   flash(`Ajuste de línea ${on ? 'activado' : 'desactivado'} (Alt+Z)`);
 }
 addEventListener('keydown', e => { // fuera del editor (p. ej. en el comparador); dentro, ya lo hizo CodeMirror
@@ -1167,6 +1175,23 @@ function foldButtons(all, none) {
   B.insertBefore(iconBtn('unfoldAll', 'Desplegar todo', none), s || null);
 }
 // Lectura: cada línea es un bloque (para poder ocultarla); ▾/▸ junto al número en las que abren un bloque
+// Posición de cada archivo (cursor y primera línea a la vista), para volver a ella al abrirlo otra vez, aunque se haya
+// cerrado la pestaña o DeskLens. localStorage «desklens.cursor»: ruta → {l, c, t, u}; se guardan las 500 más recientes.
+const POS_MAX = 500;
+const posStore = () => { try { return JSON.parse(LS('desklens.cursor') || '{}'); } catch { return {}; } };
+const posGet = path => isUntitled(path) ? null : posStore()[path] || null;
+const posTimers = {}, posPend = {};
+function posSave(path, p) {
+  if (!path || isUntitled(path)) return;
+  posPend[path] = { ...(posPend[path] || {}), ...p }; // línea pulsada y desplazamiento llegan por separado: se juntan
+  clearTimeout(posTimers[path]); posTimers[path] = setTimeout(() => { // a cada tecla o rueda no: una vez quieto
+    const s = posStore(); s[path] = { ...(s[path] || {}), ...posPend[path], u: Date.now() }; delete posPend[path];
+    const ks = Object.keys(s); if (ks.length > POS_MAX) ks.sort((a, b) => s[a].u - s[b].u).slice(0, ks.length - POS_MAX).forEach(k => delete s[k]);
+    LS('desklens.cursor', JSON.stringify(s));
+  }, 400);
+}
+// al cerrar DeskLens, lo que aún esperaba se guarda ya (va antes que la copia de localStorage al disco de 99-arranque)
+addEventListener('pagehide', () => { for (const p of Object.keys(posPend)) { clearTimeout(posTimers[p]); const s = posStore(); s[p] = { ...(s[p] || {}), ...posPend[p], u: Date.now() }; LS('desklens.cursor', JSON.stringify(s)); } });
 function codeView(V, text, lang, path) {
   text = text.replace(/\r\n?/g, '\n'); // CRLF: el \r sobrante hacía de cada línea dos filas
   const raw = text.split('\n'), html = hlLines(text, lang), d = document.createElement('div'), ranges = foldRanges(raw, lang);
@@ -1192,10 +1217,20 @@ function codeView(V, text, lang, path) {
   };
   const toggle = s => { folded.has(s) ? folded.delete(s) : folded.add(s); apply(); };
   d.onclick = e => { const n = e.target.closest('.nl.can'), m = e.target.closest('.fmk'); if (n) toggle(+n.dataset.i); else if (m) toggle(+m.dataset.s);
-    const row = e.target.closest('[data-i]'); if (row && !m) d.dataset.pick = row.dataset.i; }; // la línea pulsada: «Editar» abre ahí
+    const row = e.target.closest('[data-i]'); if (row && !m) { d.dataset.pick = row.dataset.i; posSave(path, { l: +row.dataset.i, c: 0 }); } }; // la línea pulsada: «Editar» abre ahí
   for (const sv of path ? foldStore()[path] || [] : []) { const s = foldAnchor(raw, sv); if (ranges.has(s)) folded.add(s); }
   if (folded.size) apply();
   V.className = 'flush'; V.append(d);
+  // Alt+Z en lectura: las líneas largas se parten. Números y texto van en columnas distintas, así que cada número toma
+  // el alto de su línea (se mide todo y luego se escribe, sin ir y venir); se rehace si cambia el ancho.
+  const wrapAjuste = () => {
+    const on = wrapOn(); d.classList.toggle('wrap', on);
+    if (!on) { nl.forEach(n => { n.style.height = ''; }); return; }
+    const hs = [...cl].map(c => c.offsetHeight); nl.forEach((n, i) => { n.style.height = hs[i] ? hs[i] + 'px' : ''; });
+  };
+  codeWrap = () => { if (d.isConnected) wrapAjuste(); };
+  if (wrapOn()) wrapAjuste();
+  let anchoAntes = 0; new ResizeObserver(() => { const w = d.clientWidth; if (w !== anchoAntes) { anchoAntes = w; if (wrapOn()) wrapAjuste(); } }).observe(d);
   if (ranges.size) foldButtons(() => { ranges.forEach((_, s) => folded.add(s)); apply(); }, () => { folded.clear(); apply(); });
   d.unfoldTo = n => { let ch = false; for (const s of [...folded]) { const r = ranges.get(s); if (n > s && n <= r.end) { folded.delete(s); ch = true; } } if (ch) apply(); };
   if (!path) return;
@@ -1208,7 +1243,10 @@ function codeView(V, text, lang, path) {
     d.unfoldTo(n); const r = cl[n]; V.scrollTop += r.getBoundingClientRect().top - V.getBoundingClientRect().top - 12; upd(n);
     r.classList.add('jump'); setTimeout(() => r.classList.remove('jump'), 1200);
   });
-  let raf = 0; V.onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; upd(topLine()); }); };
+  // donde lo dejaste la última vez (aunque cerraras la pestaña o DeskLens): esa línea arriba y la elegida para «Editar»
+  const sp = posGet(path);
+  if (sp && cl[sp.t ?? 0]) { d.unfoldTo(sp.t); if (sp.l != null) d.dataset.pick = sp.l; V.scrollTop += cl[sp.t].getBoundingClientRect().top - V.getBoundingClientRect().top - 14; }
+  let raf = 0; V.onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; const t = topLine(); upd(t); posSave(path, { t }); }); };
   upd(topLine());
 }
 // CSV/TSV a filas, con comillas y saltos de línea dentro de los campos ("" es una comilla).
