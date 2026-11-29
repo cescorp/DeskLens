@@ -1464,6 +1464,68 @@ def open_login(ai):
     open_terminal(AIS[ai]["login"], Path.home(), f'DeskLens · {AIS[ai]["nombre"]}')
 
 
+# ---------- Markdown estilo Obsidian: ![[imagen]] y [[nota]] → ruta del archivo ----------
+# Orden: junto al .md · carpeta de adjuntos del vault (.obsidian/app.json, solo se lee) · cualquier sitio del vault o
+# proyecto (índice; si el índice no la tiene, un recorrido acotado). Solo devuelve rutas que DeskLens puede servir.
+
+def md_raiz(d):
+    """Vault de Obsidian que contiene la carpeta (la que tiene .obsidian/) o, si no, su proyecto o la propia carpeta."""
+    p = Path(d).resolve()
+    for q in [p, *p.parents]:
+        if (q / ".obsidian").is_dir():
+            return q, q
+    return None, project_of(p) or (org and next((Path(r) for r in org.rutas_permitidas() if p.is_relative_to(r)), None)) or p
+
+
+def md_enlaces(d, nombres):
+    vault, raiz = md_raiz(d)
+    adj = None
+    if vault:
+        try:
+            a = json.loads((vault / ".obsidian" / "app.json").read_text(encoding="utf-8")).get("attachmentFolderPath", "")
+            adj = (Path(d) / a[2:]) if a.startswith("./") else (vault / a) if a and a != "/" else None
+        except (OSError, ValueError):
+            pass
+    faltan, out = {}, {}
+    nombres = [str(x) for x in nombres[:200]]
+    for n in nombres:
+        rel = n.strip().replace("/", os.sep).replace("\\", os.sep)
+        cands = [rel] if Path(rel).suffix else [rel + ".md", rel]  # [[Nota]] sin extensión es una nota .md
+        hit = next((str(c) for b in (Path(d), adj, raiz) if b for x in cands for c in [b / x] if c.is_file()), None)
+        if hit:
+            out[n] = hit
+        else:
+            faltan[n] = [Path(x).name.lower() for x in cands]
+    if faltan:  # por el nombre, en cualquier carpeta del vault/proyecto: primero el índice, si no, recorrido acotado
+        try:
+            c = idx_conn()
+            try:
+                for n, ls in faltan.items():
+                    for nm in ls:
+                        r = c.execute("select path from files where lower(name)=? and path like ? order by length(path) limit 1",
+                                      (nm, str(raiz).rstrip("\\/") + os.sep + "%")).fetchone()
+                        if r and Path(r[0]).is_file():
+                            out[n] = r[0]
+                            break
+            finally:
+                c.close()
+        except sqlite3.Error:
+            pass
+        quedan = {nm: n for n, ls in faltan.items() if n not in out for nm in ls}
+        if quedan:
+            vistos = 0
+            for dp, dns, fns in os.walk(raiz):
+                dns[:] = [x for x in dns if not x.startswith(".") and x not in ("node_modules", "__pycache__")]
+                for f in fns:
+                    n = quedan.get(f.lower())
+                    if n and n not in out:
+                        out[n] = os.path.join(dp, f)
+                vistos += len(fns)
+                if vistos > 30000 or all(n in out for n in quedan.values()):
+                    break
+    return {n: (r if allowed(r) else None) for n, r in out.items()} | {n: None for n in nombres if n not in out}
+
+
 # ---------- reglas del proyecto y archivos nuevos ----------
 
 def project_of(path):
@@ -4938,6 +5000,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.startswith("/api/git/") and url != "/api/git/blame" and org and org.es_red(str(data.get("ruta", ""))):
             return self.send_json(400, {"error": "🌐 Carpeta en red: su git aquí solo se mira (commits, cambios, comparar). "
                                                  "Commit, pull, push y fusionar en otro equipo llegan con la parte 5."})
+        if url == "/api/md/enlaces":  # ![[imagen]] y [[nota]] del Markdown → rutas (None si no está o no se puede servir)
+            d = str(data.get("dir", ""))
+            if not d or not allowed(d):
+                return self.send_json(403, {"error": "prohibido"})
+            return self.send_json(200, md_enlaces(d, data.get("nombres", [])))
         if url.startswith("/api/ia/"):  # 🤖 desklens_ia.py (una IA de fuera) y la confirmación de la ventana
             if not org:
                 return self.send_json(503, {"error": "El organizador no se pudo cargar (carpeta organizador/)"})

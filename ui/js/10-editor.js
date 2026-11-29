@@ -971,7 +971,51 @@ function page(html, dir) {
   d.querySelectorAll('img[src]').forEach(i => { const s = i.getAttribute('src'); if (!/^[a-z]+:|^\//i.test(s)) i.src = raw(dir + '/' + decodeURI(s)); });
   d.querySelectorAll('a[href]').forEach(a => a.target = '_blank');
   d.querySelectorAll('pre code').forEach(c => hljs.highlightElement(c));
+  if (dir) obsidian(d, dir);
   return d;
+}
+// Markdown estilo Obsidian, solo al verlo (el texto no cambia): ![[img.png|300]] → imagen; [[Nota|texto]] y ![[nota]] →
+// enlace que abre la nota en una pestaña. El servidor busca cada nombre (junto al .md, adjuntos del vault, todo el vault
+// o proyecto) y se recuerda por carpeta: la vista previa en vivo redibuja a cada tecla sin volver a preguntar.
+const obCache = new Map(); // dir + '|' + nombre → ruta | null
+function obsidian(d, dir) {
+  const re = /(!?)\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]*))?\]\]/g, nodos = [];
+  const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('pre, code, a') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  while (w.nextNode()) if (w.currentNode.nodeValue.includes('[[')) nodos.push(w.currentNode);
+  if (!nodos.length) return;
+  const piezas = [];
+  for (const t of nodos) {
+    const frag = document.createDocumentFragment(); let ult = 0; const s = t.nodeValue;
+    for (const m of s.matchAll(re)) {
+      frag.append(s.slice(ult, m.index)); ult = m.index + m[0].length;
+      const nombre = m[2].trim(), extra = (m[3] || '').trim(), ext = (nombre.split('.').pop() || '').toLowerCase();
+      let el;
+      if (m[1] && nombre.includes('.') && IMG.has(ext)) {
+        el = document.createElement('img'); el.alt = nombre; el.className = 'obimg';
+        const [wd, ht] = extra.split('x').map(Number);
+        if (wd) el.width = wd; if (ht) el.height = ht;
+      } else {
+        el = document.createElement('a'); el.className = 'oblink'; el.href = '#';
+        el.textContent = (m[1] ? '↪ ' : '') + (extra || nombre.replace(/\.md$/i, '').split('/').pop());
+      }
+      el.dataset.ob = nombre; frag.append(el); piezas.push(el);
+    }
+    frag.append(s.slice(ult)); t.replaceWith(frag);
+  }
+  const poner = (el, ruta) => {
+    if (el.tagName === 'IMG') {
+      if (ruta) el.src = raw(ruta);
+      else el.replaceWith(Object.assign(document.createElement('span'), { className: 'obfalta', textContent: `🖼 ${el.dataset.ob} — no se encontró` }));
+    } else if (ruta) { el.title = ruta; el.onclick = e => { e.preventDefault(); openTab(ruta, true); }; }
+    else { el.classList.add('falta'); el.title = `«${el.dataset.ob}» no se encontró en esta carpeta, sus adjuntos ni el resto del vault o proyecto`; el.onclick = e => e.preventDefault(); }
+  };
+  // lo no encontrado se vuelve a buscar pasados 20 s (puede que acabes de pegar la imagen)
+  const k = n => dir + '|' + n, vale = c => c && (c.ruta || Date.now() - c.t < 20000);
+  const faltan = [...new Set(piezas.map(e => e.dataset.ob).filter(n => !vale(obCache.get(k(n)))))];
+  const pintar = () => piezas.forEach(e => poner(e, obCache.get(k(e.dataset.ob))?.ruta));
+  if (!faltan.length) return pintar();
+  api('/api/md/enlaces', { dir, nombres: faltan }).then(r => { for (const n of faltan) obCache.set(k(n), { ruta: r[n] || null, t: Date.now() }); pintar(); })
+    .catch(() => piezas.forEach(e => poner(e, null)));
 }
 // Código en lectura con números de línea y colores (sin colores por encima de 500 KB, para no bloquear la ventana).
 // ---------- plegar bloques (funciones, clases, etiquetas, títulos) al leer y al editar ----------

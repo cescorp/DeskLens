@@ -64,6 +64,11 @@ dialog#dlg.fcmp[open]{display:flex}
 .page table{border-collapse:collapse;width:100%;font-size:15px}
 .page th,.page td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
 .page img{max-width:100%}
+/* Markdown estilo Obsidian: [[nota]] como enlace interno; lo que no se encontró, gris y punteado */
+.page a.oblink{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 40%,transparent);cursor:pointer}
+.page a.oblink:hover{border-bottom-color:var(--accent)}
+.page a.oblink.falta{color:var(--muted);border-bottom:1px dashed var(--line);cursor:help;opacity:.75}
+.page .obfalta{display:inline-block;padding:6px 10px;border:1px dashed var(--line);border-radius:6px;color:var(--muted);font-size:.9em}
 .page pre{background:var(--bg);padding:12px;border-radius:6px;overflow:auto;font-size:14px;line-height:1.5}
 .page code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em}
 .page blockquote{border-left:3px solid var(--accent);margin:0;padding-left:16px;color:var(--muted)}

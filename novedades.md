@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.175 · 2026-11-29 · Notas de Obsidian con sus imágenes y enlaces
+- En un .md, `![[imagen.png]]` se ve como imagen (también con ancho: `![[imagen.png|300]]`), aunque esté en la carpeta de adjuntos o en otra parte del vault o del proyecto.
+- `[[Otra nota]]` es un enlace: un clic la abre en otra pestaña. Lo que no se encuentra sale en gris. El texto del archivo no cambia.
+
 ## v1.174 · 2026-11-29 · El mismo menú en el árbol de un proyecto
 - El clic derecho en el árbol de un proyecto (🗂 Proyectos) es el mismo de la barra lateral: Abrir, Abrir con ▸, Comparar ▸, Copiar ▸, Terminal, Eliminar… Si uno cambia, cambia el otro.
 - Debajo siguen las opciones propias del proyecto (★ Hacer principal, ancla, Contenedor con nombre, Quitar del proyecto), y «Mover a» ahora es un submenú ▸.
