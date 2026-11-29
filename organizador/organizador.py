@@ -1749,6 +1749,27 @@ def quitar_carpeta(proyecto_id, ancla):
     return f
 
 
+def ordenar_carpetas(proyecto_id, tipo, anclas):
+    """Nuevo orden de las carpetas de una parte (p. ej. las etapas de Entornos arrastradas en el árbol). Solo cambia el
+    orden: cada carpeta conserva todo lo suyo (etapa incluida). `anclas` debe ser la misma lista, reordenada."""
+    with _fichas_lock:
+        p = _ficha_path(proyecto_id)
+        f = leer_json(p, None)
+        if not f:
+            raise ValueError("No existe ese proyecto")
+        parte = next((x for x in f.get("partes", []) if x.get("tipo") == tipo), None)
+        if not parte or sorted(c["ancla"] for c in parte["carpetas"]) != sorted(anclas):
+            raise ValueError("El orden no coincide con las carpetas de esa parte (¿cambió mientras tanto?)")
+        por = {c["ancla"]: c for c in parte["carpetas"]}
+        parte["carpetas"] = [por[a] for a in anclas]
+        f["actualizado"] = datetime.now().date().isoformat()
+        escribir_json(p, f)
+    actividad("ficha", f"Orden de {parte.get('nombre') or NOMBRE_TIPO.get(tipo, tipo)} en {f.get('nombre', proyecto_id)}", str(p))
+    guardar_version(proyecto_id)
+    mapa_luego()
+    return f
+
+
 def mover_carpeta(proyecto_id, ancla, tipo, nombre=""):
     """Pasa una carpeta a otra parte del proyecto (la primera de ese tipo; si no hay, se crea). Solo cambia la ficha:
     nada se mueve en el disco. Una parte que queda vacía se quita. Al entrar en Entornos toma la etapa por su nombre."""
@@ -2965,6 +2986,8 @@ def post(ruta, datos):
             return 200, {"ficha": quitar_carpeta(datos.get("id", ""), datos.get("ancla", ""))}
         if r == "ficha/mover_carpeta":
             return 200, {"ficha": mover_carpeta(datos.get("id", ""), datos.get("ancla", ""), datos.get("tipo", ""), datos.get("nombre", ""))}
+        if r == "ficha/ordenar_carpetas":
+            return 200, {"ficha": ordenar_carpetas(datos.get("id", ""), datos.get("tipo", ""), datos.get("anclas", []))}
         if r == "peso/parar":
             parar_peso(datos.get("ruta", ""))
             return 200, {}

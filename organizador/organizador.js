@@ -1742,6 +1742,62 @@
   // cadena (calidad cuelga de la principal y producción de calidad); luego su propio contenido (al desplegarla) y, con
   // líneas grises, las demás partes con sus carpetas. Las líneas (│ ├─ └─) las pone el CSS (.otl); al pasar el ratón,
   // el camino hasta la raíz se pinta del color del tema.
+  // Arrastrar en el árbol (aprobado 2026-11-29): una carpeta de una parte se suelta sobre otra parte (Material ↔
+  // Documentos ↔ Código…) y cambia de parte (solo la ficha: nada se mueve en el disco). Las etapas de Entornos solo se
+  // reordenan entre ellas (cada una conserva su etiqueta: Pruebas, Calidad…); ni salen de Entornos ni entra nada aquí.
+  // La principal ★ (la raíz) no se arrastra. Solo las carpetas de la ficha (.raiz), no lo de dentro.
+  function arrastrePartes(f, T) {
+    let arr = null;
+    const limpiar = () => T.querySelectorAll('.odrop, .odropAntes, .odropDespues, .oarr').forEach(x => x.classList.remove('odrop', 'odropAntes', 'odropDespues', 'oarr'));
+    T.querySelectorAll('.onodo.raiz[data-j]:not(.oprincipal)').forEach(n => { n.draggable = true; });
+    T.ondragstart = e => {
+      const n = e.target.closest?.('.onodo.raiz[data-j]'); if (!n || n.classList.contains('oprincipal')) return;
+      const j = +n.dataset.j, k = +n.dataset.k, p = f.partes[j], c = p?.carpetas[k]; if (!c) return;
+      arr = { j, k, c, tipo: p.tipo, n };
+      e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('application/x-desklens-parte', c.ancla);
+      requestAnimationFrame(() => n.classList.add('oarr'));
+    };
+    const destino = e => { // {tipo:'parte', j} · {tipo:'orden', k, antes} · null
+      const n = e.target.closest?.('.onodo'); if (!arr || !n || !T.contains(n)) return null;
+      if (arr.tipo === 'entornos') {
+        if (!n.classList.contains('raiz') || +n.dataset.j !== arr.j || +n.dataset.k === arr.k) return null;
+        const r = n.getBoundingClientRect(); return { tipo: 'orden', n, k: +n.dataset.k, antes: e.clientY < r.top + r.height / 2 };
+      }
+      const j = n.dataset.parte !== undefined ? +n.dataset.parte : n.classList.contains('raiz') ? +n.dataset.j : NaN;
+      const p = f.partes[j]; if (!p || p.tipo === 'entornos' || j === arr.j) return null;
+      return { tipo: 'parte', j, n: n.dataset.parte !== undefined ? n : T.querySelector(`.onodo.oparten[data-parte="${j}"]`) || n };
+    };
+    T.ondragover = e => {
+      if (!arr) return;
+      e.stopPropagation(); limpiar(); arr.n.classList.add('oarr');
+      const d = destino(e); if (!d) { e.dataTransfer.dropEffect = 'none'; return; }
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      d.n.classList.add(d.tipo === 'parte' ? 'odrop' : d.antes ? 'odropAntes' : 'odropDespues');
+    };
+    T.ondragleave = e => { if (arr && !T.contains(e.relatedTarget)) { limpiar(); arr.n.classList.add('oarr'); } };
+    T.ondrop = async e => {
+      if (!arr) return;
+      e.preventDefault(); e.stopPropagation(); // sin el aviso general «Soltar aquí no hace nada»
+      const d = destino(e), a = arr; arr = null; limpiar();
+      if (!d) return;
+      a.n.querySelector('.onom')?.insertAdjacentHTML('afterend', '<span class="ohora">⏳</span>'); // responde ya; el servidor después
+      try {
+        if (d.tipo === 'parte') {
+          const p = f.partes[d.j];
+          await api('/api/org/ficha/mover_carpeta', { id: f.id, ancla: a.c.ancla, tipo: p.tipo, nombre: p.nombre });
+          flash(`→ «${a.c.nombre}» pasa a ${p.nombre} (solo la ficha: nada se movió en el disco)`);
+        } else {
+          const L = f.partes[a.j].carpetas.map(c => c.ancla), de = L.splice(a.k, 1)[0];
+          let i = L.indexOf(f.partes[a.j].carpetas[d.k].ancla); if (!d.antes) i++;
+          L.splice(i, 0, de);
+          await api('/api/org/ficha/ordenar_carpetas', { id: f.id, tipo: 'entornos', anclas: L });
+          flash(`🚦 Orden de Entornos: ${L.map(x => { const c = f.partes[a.j].carpetas.find(y => y.ancla === x); return c.etapa || c.nombre; }).join(' → ')}`);
+        }
+      } catch (x) { err(x); }
+      await cargar();
+    };
+    T.ondragend = () => { arr = null; limpiar(); };
+  }
   function arbol(f, T) {
     T.classList.add('otl');
     const donde = new Map(); f.partes.forEach((p, j) => p.carpetas.forEach((c, k) => donde.set(c.ancla, { c, p, j, k })));
@@ -1793,6 +1849,7 @@
       if (n.dataset.dir) abrirCarpeta(n, T); else abrirArchivo(n.dataset.ruta, false);
     };
     T.ondblclick = e => { const n = e.target.closest('.onodo'); if (n && !n.dataset.dir && n.dataset.ruta) abrirArchivo(n.dataset.ruta, true); };
+    arrastrePartes(f, T);
     T.oncontextmenu = e => {
       const n = e.target.closest('.onodo');
       if (!n || n.classList.contains('oparten')) { // el fondo o una parte: añadir

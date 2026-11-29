@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.179 · 2026-11-29 · Arrastrar carpetas entre las partes del proyecto
+- En el árbol del proyecto, arrastra una carpeta de Material a Documentos, Código u otra parte y cambia de parte. En el disco no se mueve nada.
+- Las etapas de Entornos se reordenan arrastrándolas entre ellas; cada una conserva su etiqueta (Pruebas, Calidad…).
+
 ## v1.178 · 2026-11-29 · Flujo y Red: desplegar una carpeta no descoloca lo que moviste
 - Si ya colocaste nodos a mano, el doble clic en una carpeta solo despliega lo suyo junto a ella; lo demás se queda donde lo dejaste. Lo recién desplegado también se recuerda.
 - Si nunca moviste nada, se sigue ordenando solo, como antes.

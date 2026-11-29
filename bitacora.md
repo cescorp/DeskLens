@@ -1,6 +1,9 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · Árbol del proyecto: arrastrar carpetas entre partes y reordenar Entornos
+`organizador.js › arrastrePartes(f, T)` (lo llama `arbol`): las `.onodo.raiz[data-j]` salvo la principal son `draggable`. Carpeta de una parte → soltar en `.oparten[data-parte]` (o en una carpeta de esa parte) de otra parte que no sea Entornos → `ficha/mover_carpeta` (ya existía). Etapa de Entornos → solo sobre otra etapa de la misma parte, raya antes/después según la mitad → `ficha/ordenar_carpetas` (nuevo en `organizador.py › ordenar_carpetas`: misma lista de anclas reordenada; cada carpeta conserva su `etapa`; versión y `MAPA.md`). `dragover`/`drop` cortan la propagación (sin «Soltar aquí no hace nada»); ⏳ en el nodo hasta que responde y `cargar()`. CSS: `.oarr`, `.odrop`, `.odropAntes/.odropDespues`. Probado en copia aislada con eventos simulados: Material → Documentos y vuelta, rechazos (a una etapa, etapa a otra parte, a la misma parte), Calidad antes de Pruebas con etiquetas intactas. Falta el ratón en la ventana real.
+
 ## 2026-11-29 · 🔁 Traspaso: estado al cierre para seguir con otra IA
 Complementa los traspasos del 2026-11-22 y 24 (más abajo: datos, pruebas, copia aislada, reglas del usuario y trampas; todo sigue valiendo).
 **Estado de git.**

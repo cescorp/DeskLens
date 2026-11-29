@@ -358,6 +358,13 @@ body.orgfull.orgadm #panes{display:grid!important;height:100%} /* el visor de De
 .otl .orama.ocamino::before,.otl .orama.ocamino::after{border-color:var(--accent)}
 .otl .onodo.oprincipal{font-weight:600}
 .otl .onodo.oparten{cursor:default;font-weight:600;color:var(--ink)}.otl .onodo.oparten:hover{background:none}
+/* arrastrar en el árbol: carpeta a otra parte (la parte se marca) · etapas de Entornos entre ellas (raya antes/después) */
+.otl .onodo.raiz[draggable=true]{cursor:grab}
+.otl .onodo.oarr{opacity:.45}
+.otl .onodo.oparten.odrop{background:color-mix(in srgb,var(--accent) 14%,transparent);outline:1.5px dashed var(--accent);outline-offset:-1px;border-radius:5px}
+.otl .onodo.odropAntes{box-shadow:inset 0 2px 0 var(--accent)}
+.otl .onodo.odropDespues{box-shadow:inset 0 -2px 0 var(--accent)}
+.otl .ohora{margin-left:4px;font-size:.85em}
 .otl .ovacia{padding:2px 4px}
 .otl .onodo .oi{margin-right:1px}
 
