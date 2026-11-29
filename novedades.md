@@ -1,6 +1,11 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.170 · 2026-11-29 · Pantallas angostas (portátil y ventana a media pantalla)
+- La vista de un proyecto ya no se corta por la derecha en pantallas de 1366 px o menos: los botones se quedan solo con su icono (el nombre sale al pasar el ratón) y, si aun así no caben, la barra se desplaza de lado.
+- Con poco ancho, ⓘ Información flota encima a la derecha y, por debajo de unos 900 px, el árbol también es un cajón encima (▯ o Ctrl+B lo abre y lo cierra). El tablero pasa a una tarjeta por fila.
+- Git a pantalla completa en una ventana estrecha muestra dos columnas, con las pestañas «Historial» y «Commit · Cambios»; el cuadro de Ctrl+F ya no tapa el árbol del proyecto.
+
 ## v1.169 · 2026-11-29 · Ctrl + arrastrar: mover una rama entera del dibujo
 - En Flujo y Red, arrastrar un nodo con Ctrl pulsado lo mueve junto con todo lo que cuelga de él (carpetas y lo desplegado), sin descolocarlo. Sin Ctrl se mueve solo ese nodo, como antes.
 - La nueva colocación se recuerda al volver al proyecto.

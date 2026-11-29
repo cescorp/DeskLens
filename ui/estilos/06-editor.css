@@ -40,11 +40,12 @@
 main{position:relative;overflow:clip}
 #find{position:absolute;right:22px;z-index:20;display:grid;grid-template-columns:auto 1fr;gap:4px 4px;padding:5px 6px 5px 2px;background:var(--side);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:13px}
 #find[hidden]{display:none}
+#find{max-width:calc(100% - 30px);box-sizing:border-box}#find .frow{min-width:0}#find .fbox input{min-width:0} /* panel estrecho (vista del proyecto con árbol): el cuadro se estrecha en vez de salirse por la izquierda */
 #find .ftog{grid-row:1/3;width:18px;padding:0;border:0;background:none;color:var(--muted);align-self:stretch;transition:transform .12s}
 #find.repl .ftog{transform:rotate(90deg)}#find.norepl .ftog{visibility:hidden}
 #find .frow{display:flex;align-items:center;gap:2px;grid-column:2}
 #find .frep{display:none}#find.repl .frep{display:flex}
-#find .fbox{display:flex;align-items:center;width:300px;border:1px solid var(--line);border-radius:4px;background:var(--paper);padding-right:2px}
+#find .fbox{display:flex;align-items:center;width:300px;flex:0 1 300px;min-width:110px;border:1px solid var(--line);border-radius:4px;background:var(--paper);padding-right:2px}
 #find .fbox:focus-within{border-color:var(--accent)}
 #find.bad .frow:first-child .fbox,#find.none .frow:first-child .fbox{border-color:#d9534f}
 #find input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;padding:4px 6px}

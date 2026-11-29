@@ -40,7 +40,7 @@ dialog#dlg.info{max-height:85vh;overflow:auto}
 .lock{color:var(--lock)}
 .missing{opacity:.5;text-decoration:line-through}
 /* pestañas */
-main{display:grid;grid-template-rows:1fr auto auto;min-width:0;min-height:0}
+main{display:grid;grid-template-rows:1fr auto auto;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0} /* sin la columna explícita, lo que no se recorta por dentro (la barra del proyecto) ensancha main y la ventana */
 /* vista dividida: cada .pane tiene sus #tabs, #bar y #view; $() busca primero en la activa (.on) */
 #panes{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;min-height:0}
 body.split #panes{grid-template-columns:minmax(0,var(--splitL,1fr)) 5px minmax(0,1fr)}

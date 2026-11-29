@@ -332,7 +332,6 @@ body.orgfull.orgadm #panes{display:grid!important;height:100%} /* el visor de De
 .oseg button.on{background:var(--accent);color:#fff;font-weight:600}
 .osepv{width:1px;align-self:stretch;margin:2px 4px;background:var(--line);flex:none}
 .obarra .obtn{white-space:nowrap}
-@media (max-width:1250px){.obarra .obtn>span,.obarra .oseg button>span,.obarra .otabs button>span{display:none}} /* estrecha: solo el icono (el texto sigue al pasar el ratón) */
 .opizbar{flex-wrap:nowrap}.opistat{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
 .olist td small{margin-left:8px;color:var(--muted)}
 
@@ -583,3 +582,42 @@ td.oredc{max-width:300px}td.oredc .otruta{display:inline-block;max-width:calc(10
 .onvarr .onvv [data-dtipo]{border-radius:6px;outline:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px}
 .onvarr-arbol .onvexl{outline:2px dashed color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:-3px}
 .onvv .onvsobre,.onvexl.onvsobre{background:color-mix(in srgb,var(--accent) 14%,transparent);outline:2px solid var(--accent)!important;opacity:1!important}
+
+/* ===== Pantallas angostas (800–1600 px) =====
+   Las vistas del proyecto se adaptan al espacio de su caja (container queries sobre .oadmbody), no a la ventana:
+   la barra lateral de DeskLens y el árbol también restan ancho. Los títulos de los botones siguen saliendo al pasar el ratón. */
+#org,.oadmbody,.opiz,.opizcuerpo{min-width:0}
+.oadmbody{container:oadm/inline-size}
+/* barra del proyecto: < 1520 px las acciones solo con icono; < 1100 px también pestañas y vistas;
+   < 800 px lo que aún no cabe se desplaza de lado (rueda o arrastre), sin ensanchar la ventana */
+@container oadm (max-width:1520px){.obarra .obtn>span{display:none}}
+@container oadm (max-width:1100px){.obarra .oseg button>span,.obarra .otabs button>span{display:none}}
+@container oadm (max-width:800px){.obarra{overflow-x:auto;scrollbar-width:thin}.obarra .opistat{display:none}}
+/* ⓘ: < 1200 px flota encima a la derecha (con sombra; ✕, Esc o ⓘ lo cierran) en vez de quitar ancho al lienzo */
+.opizcuerpo{position:relative}
+@container oadm (max-width:1200px){
+  .oinfo{position:absolute;top:0;right:0;bottom:0;z-index:20;max-width:min(380px,85%);box-shadow:-8px 0 24px rgba(0,0,0,.18)}
+  .onotas{position:absolute;top:0;right:0;bottom:0;z-index:19;max-width:85%;box-shadow:-8px 0 24px rgba(0,0,0,.18)}
+}
+/* < 900 px: el archivo o la pizarra a todo lo ancho; el árbol (▯ / Ctrl+B) es un cajón encima, a la izquierda */
+@container oadm (max-width:900px){
+  .oadm,.oadm.sinarbol{grid-template-columns:minmax(0,1fr)}
+  .oadm>.ores{display:none}
+  .oadm>.oarbol{position:absolute;top:0;left:0;bottom:0;z-index:21;width:min(var(--arbolW,320px),85%);box-shadow:8px 0 24px rgba(0,0,0,.18)}
+}
+/* cabecera del proyecto: la barra de avance se acorta y luego se va (queda el %); la rama se recorta */
+.oadmbar{flex-wrap:nowrap;min-width:0}
+.oadmbar h2{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.oadmbar .obarp{min-width:40px}
+.oadmbar .ogitchip{min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.oadmbar .oact{flex:none}
+@media (max-width:1100px){.oadmbar .obarp{display:none}.oadmbar .ogitchip{max-width:110px}}
+@media (max-width:820px){.oadmbar .ogitchip{max-width:90px}.oadmbar{gap:6px;padding:8px 10px}}
+/* tablero < 900 px: una tarjeta por fila (la barra ya se encoge sola: .obar.otab) */
+@media (max-width:900px){
+  .ocards{grid-template-columns:minmax(0,1fr)}
+  .obanner{flex-wrap:wrap}
+}
+/* ventanas: nunca más anchas que la pantalla; lo ancho se desplaza dentro de su caja */
+dialog#orgDlg,dialog#dlg,dialog#dlg2{max-width:calc(100vw - 32px)!important}
+dialog#orgDlg>.odb{overflow-x:auto}

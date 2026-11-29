@@ -1,6 +1,10 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · Responsive, parte 2: pantallas angostas (v1.170)
+Paso **A** de `Pendientes › ▶ Próximos pasos detallados`. **Raíz:** `main` sin columnas (`04-pestanas.css`) dejaba que `.obarra` (con textos, 1531 px) lo ensanchara: ahora `grid-template-columns:minmax(0,1fr)` y `min-width:0` en `#org`, `.oadmbody`, `.opiz`, `.opizcuerpo`. **`organizador.css`** (bloque «Pantallas angostas» al final; fuera el `@media (max-width:1250px)`): `.oadmbody` es contenedor `oadm`; `@container` < 1520 acciones solo icono, < 1100 también pestañas y vistas, < 800 la barra se desplaza de lado (`overflow-x:auto`, sin el `opistat`); < 1200 `.oinfo` y `.onotas` flotan (`absolute`, sombra; `.opizcuerpo` relativo); < 900 `.oadm` a una columna y `.oarbol` como cajón encima a la izquierda (▯/Ctrl+B siguen usando `sinarbol`). Cabecera: `.oadmbar` sin saltar de fila, barra de avance fuera < 1100 px (queda el %), `#aG` recortado con elipsis (110/90 px). Tablero < 900: `.ocards` a una columna. `dialog#orgDlg|#dlg|#dlg2`: `max-width:calc(100vw - 32px)`. **Git** (`07-git-completo.js › gitfullLayout`): `GF_ANGOSTA` = 1000 px de `#gitfull` → clase `gfang`, columnas `izq(≤200) 5px 1fr 0 0`, pestañas `.gflados` (Historial | Commit · Cambios, `gfL.lado`, se recuerda) y `gfvcam` pone `.gfright` en la columna 3; `resize` vuelve a aplicar la disposición. **Ctrl+F** (`06-editor.css`): `#find` con `max-width:calc(100% - 30px)` y `.fbox` flexible (mín. 110 px): con el panel estrecho ya no se salía por la izquierda sobre el árbol.
+Probado en la copia aislada (datos de prueba propios, `scratchpad\srv.py`) a 1366, 1024, 960 y 800 px: botones fuera de la pantalla = 0 en tablero, Contenedor, Flujo, Red (con y sin ⓘ), DeskLens normal y Git; Git cambia de 3 a 2 columnas y vuelve al ensanchar. **Diferencias con lo dibujado:** < 800 px la barra se desplaza en vez del menú «⋯ Más ▾», «⎇ master · 1 cambio» se recorta en vez de pasar a «⎇ 1» y 📂 VS ✦ >_ no van a un ⋯: las tres piden tocar `organizador.js`, que esta vez no se tocó. Tampoco la barra del tablero en dos filas (a 800 px ya cabe en una). Sin probar en la ventana real (reiniciar DeskLens).
+
 ## 2026-11-29 · Organizador: Ctrl + arrastrar mueve la rama entera
 `organizador.js › dibujar`: con Ctrl al pulsar (`pointerdown` en captura sobre el contenedor), el `grab` de un nodo recoge por anchura sus descendientes por aristas `edge.jer`/`edge.sub` (sin fantasmas) y su desplazamiento respecto a él; `drag` los recoloca en `cy.batch`; `free` recalcula `ladosRed` en Red. Vale para Flujo y Red (no en solo lectura: comparador). Se guarda con el `dragfree` de siempre (todas las posiciones de la vista); lo desplegado (`.sub`) no se guarda y se recoloca junto a su carpeta al abrir. Atajo en `KEYS`. Probado en la copia aislada con eventos simulados (con y sin Ctrl); falta con el ratón en la ventana real. Contenedor es una lista de archivos, no un dibujo: ahí no aplica.
 
@@ -592,7 +596,7 @@ En otro equipo sin Python, al aceptar instalarlo con winget, el instalador falla
 ### ▶ Próximos pasos detallados (2026-11-24): responsive y trabajo en red
 Un solo bloque con todo lo que sigue en estos dos frentes (sustituye a las líneas sueltas que había). **El orden lo decide el usuario**: antes de cada parte, dibujarla en texto y esperar su «ok». Cada parte, con commit aparte en `privado` (solo cuando lo pide).
 
-**A · Responsive, parte 2: pantallas angostas (800–1600 px)**, dibujada el 2026-11-24 y pendiente de ok. Medido en la copia aislada:
+**A · Responsive, parte 2: pantallas angostas (800–1600 px)**, dibujada el 2026-11-24; **hecha el 2026-11-29 (v1.170)** salvo lo que dice cada punto. Medido en la copia aislada:
 
 | Pantalla | 1366 px | 1024 px | 800 px |
 |---|---|---|---|
@@ -601,10 +605,10 @@ Un solo bloque con todo lo que sigue en estos dos frentes (sustituye a las líne
 | DeskLens normal | ✔ | ✔ | ✔ |
 | Git a pantalla completa | ✔ | ✔ | ⚠ tres columnas ilegibles |
 
-1. [ ] **Arreglo de raíz.**
+1. [x] **Arreglo de raíz.**
    - El `main{display:grid}` de `ui/estilos/04-pestanas.css` no define columnas: la barra del proyecto (`.obarra`, 1515 px con textos) lo ensancha a 1527 px.
    - Arreglo: `main{grid-template-columns:minmax(0,1fr)}`, y `min-width:0` en `#org`, `.oadmbody`, `.opiz`. Probado inyectado: la vista vuelve a 1322 px.
-2. [ ] **Barra del proyecto por *container queries*.**
+2. [x] **Barra del proyecto por *container queries*.** Falta el menú «⋯ Más ▾» (< 800 px la barra se desplaza de lado; pide `organizador.js`).
    - Hoy se adapta con `@media (max-width:1250px)` en `organizador.css`, que mira la ventana y no el espacio de la barra.
    - Con `container-type:inline-size` en la caja de la barra:
      - ≥ 1520 px: con texto.
@@ -612,23 +616,23 @@ Un solo bloque con todo lo que sigue en estos dos frentes (sustituye a las líne
      - 800–1100 px: también pestañas y vistas solo con icono.
      - < 800 px: las acciones van a un menú **⋯ Más ▾**.
    - El título sigue saliendo al pasar el ratón.
-3. [ ] **Panel ⓘ y árbol.**
+3. [x] **Panel ⓘ y árbol.**
    - ≥ 1200 px: columnas, como hoy.
    - 900–1200 px: ⓘ flota encima a la derecha, con sombra; Esc o ✕ lo cierran.
    - < 900 px: el archivo o la pizarra a todo lo ancho; ▯ y ⓘ abren cajones encima.
    - Se sigue recordando por proyecto (`O.adm.sinArbol`, `info.abierto`).
-4. [ ] **Cabecera del proyecto.**
+4. [x] **Cabecera del proyecto.** Falta «⎇ 1» y el ⋯ de 📂 VS ✦ >_ (hoy la rama se recorta; pide `organizador.js`).
    - La barra de avance se acorta y luego se oculta (queda el %).
    - «⎇ master · 1 cambio» pasa a «⎇ 1».
    - 📂 VS ✦ >_ van a un ⋯ si no caben.
-5. [ ] **Tablero < 900 px.**
+5. [x] **Tablero < 900 px.** Una tarjeta por fila; la barra a 800 px aún cabe en una fila.
    - Una tarjeta por fila.
    - La barra en dos filas: el filtro y el orden abajo.
    - El aviso «N sin ficha» en una línea, con el botón debajo.
-6. [ ] **Git a pantalla completa < 1000 px** (`ui/js/07-git-completo.js`, `ui/estilos/03-git.css`): dos columnas, con «Historial» y «Commit · Cambios» como pestañas.
-7. [ ] **Ventanas** (＋ Nuevo, 💽 Discos, ⇆ Comparar, ⚙ Ajustes, `#dlg`, `#orgDlg`): `max-width:calc(100vw - 32px)`; las tablas se desplazan dentro de su caja.
-8. [ ] **De paso:** el cuadro de Ctrl+F del editor sale encima del árbol en la vista del proyecto (debería ir arriba a la derecha de su panel).
-9. [ ] **Probar** en la copia aislada a 1600, 1366, 1280, 1024 y 800 px.
+6. [x] **Git a pantalla completa < 1000 px** (`ui/js/07-git-completo.js`, `ui/estilos/03-git.css`): dos columnas, con «Historial» y «Commit · Cambios» como pestañas.
+7. [x] **Ventanas** (＋ Nuevo, 💽 Discos, ⇆ Comparar, ⚙ Ajustes, `#dlg`, `#orgDlg`): `max-width:calc(100vw - 32px)`; las tablas se desplazan dentro de su caja.
+8. [x] **De paso:** el cuadro de Ctrl+F del editor sale encima del árbol en la vista del proyecto (debería ir arriba a la derecha de su panel).
+9. [x] **Probar** (1366, 1024, 960 y 800 px) en la copia aislada a 1600, 1366, 1280, 1024 y 800 px.
    - Script de medición: botones con `getBoundingClientRect().right > innerWidth` deben dar **0** en cada pantalla.
    - Capturas de Contenedor, Flujo y Red (con y sin ⓘ), tablero, Git y ventanas.
 

@@ -5,6 +5,7 @@ let gfGraph = null, gfKey = '', gfSel = null, gitvHome = null;
 // Disposición de la pantalla de Git, que se recuerda: anchos de las columnas, alto del detalle, paneles ocultos, panel
 // ampliado y, por repositorio, el commit elegido y el scroll del historial. (Aquí aún no existe LS: va más abajo.)
 const GF_DEF = { izq: 220, der: 330, alto: 300 };
+const GF_ANGOSTA = 1000; // por debajo (ancho de #gitfull), historial y commit · cambios comparten columna con pestañas
 let gfL = (() => { try { return { ...GF_DEF, sel: {}, scroll: {}, ...JSON.parse(localStorage.getItem('desklens.git.disposicion') || '{}') }; }
   catch { return { ...GF_DEF, sel: {}, scroll: {} }; } })(), gfRestore = false;
 const gfSave = () => LS('desklens.git.disposicion', JSON.stringify(gfL));
@@ -12,8 +13,13 @@ const gfSave = () => LS('desklens.git.disposicion', JSON.stringify(gfL));
 function gitfullLayout(save = true) {
   const G = $('#gitfull'), B = G.querySelector('.gfbody'); if (!B) return;
   const m = gfL.max, L = !gfL.sinIzq && !m, R = !gfL.sinDer && !m;
-  B.style.gridTemplateColumns = `${L ? gfL.izq + 'px 5px' : '0 0'} minmax(0,1fr) ${R ? '5px ' + gfL.der + 'px' : '0 0'}`;
+  // Angosta: dos columnas; la segunda enseña el historial o commit · cambios según la pestaña (gfL.lado)
+  const ang = R && G.clientWidth > 0 && G.clientWidth < GF_ANGOSTA, cambios = ang && gfL.lado === 'cambios';
+  B.style.gridTemplateColumns = ang ? `${L ? Math.min(gfL.izq, 200) + 'px 5px' : '0 0'} minmax(0,1fr) 0 0`
+    : `${L ? gfL.izq + 'px 5px' : '0 0'} minmax(0,1fr) ${R ? '5px ' + gfL.der + 'px' : '0 0'}`;
   G.classList.toggle('nol', !L); G.classList.toggle('nor', !R);
+  G.classList.toggle('gfang', ang); G.classList.toggle('gfvcam', cambios);
+  G.querySelectorAll('.gflados button').forEach(b => b.classList.toggle('on', (b.dataset.lado === 'cambios') === cambios));
   G.classList.toggle('nod', m === 'hist' || gfL.tab === 'ign' || gfL.tab === 'est' || (gfL.sinDet && m !== 'det')); G.classList.toggle('maxd', m === 'det');
   G.style.setProperty('--gfD', gfL.alto + 'px');
   G.querySelectorAll('.gfpanes button').forEach(b => b.classList.toggle('on', !m && !gfL[b.dataset.k]));
@@ -59,6 +65,11 @@ function gitFullOpen() {
   for (const [k, ic, t] of [['sinIzq', 'panelLeft', 'proyectos y ramas'], ['sinDet', 'panelBottom', 'el detalle del commit'], ['sinDer', 'panelRight', 'commit y cambios']])
     { const b = iconBtn(ic, `Mostrar u ocultar ${t}`, () => { gfL[k] = !gfL[k]; gfL.max = null; gitfullLayout(); }); b.dataset.k = k; panes.append(b); }
   G.querySelector('.gft').after(panes);
+  const lados = Object.assign(document.createElement('span'), { className: 'gflados', role: 'tablist' }); // solo en pantalla angosta
+  for (const [k, t] of [['hist', 'Historial'], ['cambios', 'Commit · Cambios']])
+  { const b = Object.assign(document.createElement('button'), { textContent: t, onclick: () => { gfL.lado = k; gitfullLayout(); } });
+    b.dataset.lado = k; b.setAttribute('role', 'tab'); lados.append(b); }
+  panes.after(lados);
   gitfullGrip(G.querySelector('.gfrs.l'), 'izq', (v, dx) => Math.max(150, Math.min(500, v + dx)));
   gitfullGrip(G.querySelector('.gfrs.r'), 'der', (v, dx) => Math.max(240, Math.min(600, v - dx)));
   gitfullGrip(G.querySelector('.gfrs.d'), 'alto', (v, dx, dy) => Math.max(100, Math.min(innerHeight - 200, v - dy)));
@@ -79,6 +90,7 @@ function gitFullOpen() {
   gitfullLayout(false);
   gfKey = ''; gfSel = gfL.sel[gst.ruta] || null; gfRestore = true; gitFullDraw();
 }
+addEventListener('resize', () => { if (gitFullOn()) gitfullLayout(false); }); // cruzar GF_ANGOSTA cambia de 3 a 2 columnas
 function gitFullClose(keep = false) {
   if (!keep) LS('desklens.git.full', '');
   document.querySelector('#gitv .gfmv')?.remove(); // Traer · Subir · Fusionar vuelven a nacer con la pantalla completa
