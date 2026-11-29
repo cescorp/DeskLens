@@ -335,8 +335,27 @@ function gFold(id, fold) {
   grp[id] = { ...grp[id], plegado: fold };
   other ? openTab(other) : (persist(), renderTabs());
 }
-async function gNew(...ps) { // una pestaña (clic derecho) o varias (selección del árbol)
-  const n = await ask('Grupo nuevo', 'Nombre del grupo (por ejemplo «Fusión pendiente»).', ['Crear grupo', 'Cancelar'], { input: '' });
+// Nombre que se propone al agrupar: la carpeta que todas comparten dentro de su proyecto · el proyecto · el tipo de
+// archivo · «Grupo N» (el primero libre)
+function gSugerido(ps) {
+  const dirs = ps.map(p => p.split(/[\\/]/).slice(0, -1)), comun = [];
+  for (let i = 0; dirs.every(d => i < d.length && d[i].toLowerCase() === dirs[0][i].toLowerCase()); i++) comun.push(dirs[0][i]);
+  const proys = ps.map(p => side.proyectos.find(x => under(p, x.ruta))), pr = proys[0];
+  if (pr && proys.every(x => x === pr)) {
+    const hondo = comun.length > pr.ruta.split(/[\\/]/).filter(Boolean).length; // la común está por debajo de la raíz del proyecto
+    return hondo ? comun[comun.length - 1] : pr.nombre;
+  }
+  const ext = ps.map(p => (p.match(/\.([^.\\/]+)$/) || [])[1]?.toLowerCase());
+  if (ext[0] && ext.every(x => x === ext[0])) return { md: 'Markdown', pdf: 'PDF', docx: 'Word', xlsx: 'Excel', js: 'JavaScript', py: 'Python', php: 'PHP', css: 'CSS', html: 'HTML' }[ext[0]] || ext[0].toUpperCase();
+  const usados = new Set(Object.keys(grp).map(id => gInfo(id).nombre));
+  let i = 1; while (usados.has('Grupo ' + i)) i++;
+  return 'Grupo ' + i;
+}
+async function gNew(...ps) { // una pestaña (clic derecho) o varias (marcadas o selección del árbol)
+  const fila = p => { const g = groupOf(p), r = (isUntitled(p) || isWeb(p) ? [] : crumbParts(p).slice(0, -1)).join(' › ');
+    return `<tr><td>${esc(tabName(p))}</td><td>${esc(r) || '—'}</td><td>${g ? esc(gInfo(g).nombre) : '—'}</td></tr>`; };
+  const tabla = `<p class="askxt">Van a este grupo (${ps.length}):</p><div class="askxs"><table class="askxtab"><thead><tr><th>Pestaña</th><th>Carpeta</th><th>Grupo hoy</th></tr></thead><tbody>${ps.map(fila).join('')}</tbody></table></div>`;
+  const n = await ask('Agrupar pestañas', 'Nombre del grupo', ['Agrupar', 'Cancelar'], { input: gSugerido(ps), html: tabla });
   if (n == null) return;
   const used = new Set(Object.keys(grp).map(id => gInfo(id).color)), id = 'm' + Date.now().toString(36);
   grp[id] = { nombre: n.trim() || 'Grupo', color: (GCOL.find(([, c]) => !used.has(c)) || GCOL[0])[1] };

@@ -826,9 +826,10 @@ function flash(text) {
 // { danger }: el primer botón borra o descarta (rojo) · { input: 'valor' }: pide un texto y devuelve ese texto (o null)
 const modalOpen = () => !!document.querySelector('dialog[open]');
 // numeric: el cuadro solo admite dígitos (lo demás se borra al escribirlo o pegarlo).
-function ask(title, msg, buttons, { danger, input, numeric } = {}) {
+// html: un bloque más bajo el cuadro de texto (ya escapado por quien llama; p. ej. la tabla de «Agrupar pestañas»)
+function ask(title, msg, buttons, { danger, input, numeric, html } = {}) {
   const d = $('#ask');
-  d.innerHTML = '<b></b><p></p>' + (input !== undefined ? '<input spellcheck="false">' : '') + '<div class="exp-actions"></div>';
+  d.innerHTML = '<b></b><p></p>' + (input !== undefined ? '<input spellcheck="false">' : '') + (html ? `<div class="askx">${html}</div>` : '') + '<div class="exp-actions"></div>';
   d.querySelector('b').textContent = title; d.querySelector('p').textContent = msg;
   const inp = d.querySelector('input'), acts = d.lastChild;
   return new Promise(res => {

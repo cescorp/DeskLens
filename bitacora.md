@@ -1,6 +1,9 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · «Agrupar pestañas» con tabla y nombre propuesto (v1.181)
+`10-editor.js › ask()`: opción `html` (bloque ya escapado bajo el cuadro de texto, `.askx`; con él `dialog#ask` pasa a 640 px, CSS en `06-editor.css`). `09-pestanas.js`: `gNew` pregunta «Agrupar pestañas» / «Nombre del grupo» / [Agrupar, Cancelar] con la tabla Pestaña · Carpeta (`crumbParts` sin el archivo) · Grupo hoy; `gSugerido(ps)`: carpeta común por debajo de la raíz del proyecto → nombre del proyecto (todas del mismo) → tipo por extensión → «Grupo N» libre. Sirve para una pestaña, las marcadas y la selección del árbol. Probado en la copia aislada (sugiere «src» con dos de `src`, Intro crea el grupo).
+
 ## 2026-11-29 · Pestañas: marcar varias y agruparlas (v1.180)
 `09-pestanas.js`: `tMarca` (Set) + `tMarcaLado` (la selección es del lado activo; al cambiar de lado se vacía) + `tMarcaAncla`; `marcarTab(p, tramo)` (Ctrl+clic suma o quita; la primera suma también la activa; Mayús+clic: del ancla o la activa hasta esa, sin las de grupos plegados), `marcadas()`, `desmarcarTabs()`, `marcaMenu(xy, ps)` (grupo nuevo con `gNew(...ps)`, añadir a cada grupo, quitar del grupo, cerrar todas en rojo). Clic normal y Esc desmarcan. Arrastre: `dragVarias` (las marcadas si la arrastrada lo está) en el `drop` de otra pestaña (entran en su grupo o salen del suyo) y de la etiqueta de un grupo. CSS `.tab.marc`. KEYS: «Ctrl+clic / Mayús+clic en pestañas». La barra es la misma en DeskLens y en un proyecto, así que vale en los dos. Probado en la copia aislada (marcar, tramo, menú, grupo nuevo, arrastre a etiqueta y a otra posición, Esc).
 
