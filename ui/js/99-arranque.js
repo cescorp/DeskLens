@@ -137,10 +137,28 @@ addEventListener('focus', ping); document.addEventListener('visibilitychange', p
 setInterval(async () => { // ponytail: sondeo cada 1,5 s (una petición local vacía); un canal de eventos si algún día pesa
   if (document.hidden && !document.hasFocus()) return; // ventana minimizada: se recoge al volver
   let r; try { r = await api('/api/pendientes'); } catch { return; }
+  for (const p of r.ia || []) iaPedido(p);
   if (!r.rutas.length) return;
   await loadSide(); r.rutas.forEach((p, i) => openTab(p, i === r.rutas.length - 1));
   flash(r.rutas.length === 1 ? `Abierto desde Windows: ${r.rutas[0].split(/[\\/]/).pop()}` : `${r.rutas.length} archivos abiertos desde Windows`);
 }, 1500);
+// 🤖 pedido de desklens_ia.py (una IA de fuera): copiar, mover o crear se confirma aquí con un clic; abrir, sin preguntar.
+// Hecho: se abre en una pestaña si DeskLens lo ve (si no, se dice y queda en su carpeta).
+let iaCola = Promise.resolve();
+const iaPedido = p => { iaCola = iaCola.then(async () => {
+  const corta = r => { const s = String(r || '').split(/[\\/]/).filter(Boolean); return s.length > 3 ? s[0] + '\\…\\' + s.slice(-2).join('\\') : r; };
+  p = { ...p, carpeta: corta(p.carpeta), origen: corta(p.origen) }; // rutas largas: unidad…\padre\carpeta (caben en el aviso)
+  const nom = p.destino.split(/[\\/]/).pop(), verbo = { copiar: 'Copiar', mover: 'Mover', crear: 'Crear', abrir: 'Abrir' }[p.accion];
+  if (p.accion !== 'abrir') {
+    const txt = p.accion === 'crear' ? `Crear «${nom}» en ${p.carpeta}` : `${verbo} «${nom}» desde ${p.origen} a ${p.carpeta}${p.conflicto === 'reemplazar' ? ' (reemplaza el que ya hay)' : ''}.`;
+    const b = await ask(`🤖 La IA pide: ${verbo.toLowerCase()} en «${p.proyecto}»`, txt, [verbo, 'Cancelar'], { danger: p.accion === 'mover' || p.conflicto === 'reemplazar' });
+    if (b !== verbo) { api('/api/ia/responder', { id: p.id, si: false }).catch(() => {}); return flash('🤖 Pedido de la IA cancelado'); }
+  }
+  let s; try { s = await api('/api/ia/responder', { id: p.id, si: true }); } catch (e) { return flash('🤖 ' + (e.message || 'No se pudo')); }
+  if (s.estado !== 'hecho') return ask('🤖 No se pudo', s.error || 'Algo falló.', ['Entendido']);
+  if (s.abre) { await loadSide(); openTab(s.destino, true); }
+  flash(`🤖 ${verbo === 'Abrir' ? 'Abierto' : verbo === 'Crear' ? 'Creado' : verbo === 'Mover' ? 'Movido' : 'Copiado'}: ${nom}${s.abre ? '' : ' (DeskLens no abre este tipo: ábrelo con su programa)'}`);
+}).catch(() => {}); };
 addEventListener('pagehide', () => navigator.sendBeacon('/api/adios'));
 // Copia en el disco de lo que la ventana guarda (desklens.*): con ella DeskLens estrena su perfil propio del navegador
 // sin perder pestañas ni preferencias, y sobrevive a que se borre el perfil. Al abrir, cada 2 min y al cerrar.

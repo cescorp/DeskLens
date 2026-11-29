@@ -941,6 +941,11 @@ Hoy `homeshape_calidad` se propone como 🗄 Respaldos (la palabra «calidad» e
 - Sugerencia por nombre: pruebas/test/dev → Pruebas; calidad/qa/staging → Calidad; produccion/prod/vps/live → Producción (ya no Respaldos).
 - Tarjeta del tablero: «🧪→✅→🌍»; pestaña Estado: rama de git y último cambio de cada etapa.
 
+### ✅ 🤖 Una IA de fuera agrega, crea o abre archivos en un proyecto (ok y hecho 2026-11-29, v1.171)
+- La IA lee `MAPA.md` y ejecuta `desklens_ia.py`: `opciones` (carpetas a, b, c de la parte y si DeskLens abre el tipo) → pregunta en el chat → `copiar`/`mover`/`crear`/`abrir`.
+- Copiar, mover y crear se confirman además en la ventana (`ask()`); abrir, no. Nunca encima de otro archivo sin `--conflicto reemplazar|renombrar`; crear nunca reemplaza.
+- Solo dentro de carpetas de esa ficha que estén en este equipo. Lo hecho se abre en una pestaña si DeskLens ve el tipo, y queda en 📋 Actividad.
+
 ## Fase 2 · Orden
 Pendientes simples (7), detector de desorden (9), nuevo proyecto (11), **notas ancladas** (ver arriba).
 

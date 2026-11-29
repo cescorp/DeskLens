@@ -26,6 +26,7 @@ import tempfile
 import threading
 import time
 import unicodedata
+import uuid
 import webbrowser
 import xml.etree.ElementTree as ET
 import zipfile
@@ -4734,7 +4735,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(200, {})
             if url.path == "/api/pendientes":  # archivos que otra instancia pidió abrir aquí
                 out, pending_open[:] = pending_open[:], []
-                return self.send_json(200, {"rutas": out})
+                ia = [{**v["pedido"], "id": k} for k, v in ia_pedidos.items() if v["estado"] == "espera"]
+                for x in ia:
+                    ia_pedidos[x["id"]]["estado"] = "visto"  # la ventana lo pregunta una sola vez
+                return self.send_json(200, {"rutas": out, "ia": ia})
+            if url.path == "/api/ia/estado":  # desklens_ia.py espera la respuesta de la ventana
+                v = ia_pedidos.get(q.get("id", ""))
+                return self.send_json(200, {k: v[k] for k in ("estado", "destino", "error", "abre") if k in v} if v else {"estado": "desconocido"})
             if url.path == "/api/ajustes":
                 return self.send_json(200, {"valores": ajustes(), "lista": [
                     {"clave": k, "grupo": g, "etiqueta": e, "defecto": d, "min": lo, "max": hi} for k, g, e, d, lo, hi in SETTINGS]})
@@ -4914,6 +4921,42 @@ class Handler(BaseHTTPRequestHandler):
         if url.startswith("/api/git/") and url != "/api/git/blame" and org and org.es_red(str(data.get("ruta", ""))):
             return self.send_json(400, {"error": "🌐 Carpeta en red: su git aquí solo se mira (commits, cambios, comparar). "
                                                  "Commit, pull, push y fusionar en otro equipo llegan con la parte 5."})
+        if url.startswith("/api/ia/"):  # 🤖 desklens_ia.py (una IA de fuera) y la confirmación de la ventana
+            if not org:
+                return self.send_json(503, {"error": "El organizador no se pudo cargar (carpeta organizador/)"})
+            try:
+                if url == "/api/ia/opciones":
+                    r = org.ia_opciones(data.get("proyecto", ""), data.get("parte", ""))
+                    if data.get("archivo"):
+                        r["abre_aqui"] = abre_aqui(data["archivo"])
+                    return self.send_json(200, r)
+                if url == "/api/ia/pedir":
+                    if time.time() - last_ping > 60:
+                        return self.send_json(409, {"error": "La ventana de DeskLens no está abierta: ábrela y vuelve a pedirlo."})
+                    v = org.ia_validar(data)
+                    if v.get("existe"):
+                        return self.send_json(409, {"error": "Ya existe un archivo con ese nombre en esa carpeta.", "existe": v["destino"],
+                                                    "opciones": ["reemplazar", "renombrar", "cancelar"] if v["accion"] != "crear" else ["otro nombre", "cancelar"]})
+                    i = uuid.uuid4().hex[:12]
+                    ia_pedidos[i] = {"pedido": {k: v.get(k) for k in ("accion", "proyecto", "carpeta", "origen", "nombre", "destino", "conflicto", "abrir")},
+                                     "datos": v, "estado": "espera", "abre": abre_aqui(v["destino"] if v["accion"] in ("abrir", "crear") else v.get("origen") or v["destino"])}
+                    # «abrir» no cambia nada: la ventana lo abre sin preguntar (y responde sí)
+                    return self.send_json(200, {"id": i, "estado": ia_pedidos[i]["estado"], "abre": ia_pedidos[i]["abre"]})
+                if url == "/api/ia/responder":  # la ventana: Sí / Cancelar
+                    p = ia_pedidos.get(data.get("id", ""))
+                    if not p or p["estado"] not in ("espera", "visto"):
+                        return self.send_json(404, {"error": "Ese pedido ya no está."})
+                    if not data.get("si"):
+                        p["estado"] = "cancelado"
+                        return self.send_json(200, {"estado": "cancelado"})
+                    try:
+                        p.update(estado="hecho", destino=org.ia_ejecutar(p["datos"]))
+                    except (ValueError, OSError) as e:
+                        p.update(estado="error", error=str(e))
+                    return self.send_json(200, {k: p[k] for k in ("estado", "destino", "error", "abre") if k in p})
+            except ValueError as e:
+                return self.send_json(400, {"error": str(e)})
+            return self.send_json(404, {"error": "no existe"})
         if url.startswith("/api/org/"):
             if not org:
                 return self.send_json(503, {"error": "El organizador no se pudo cargar (carpeta organizador/)"})
@@ -5332,6 +5375,21 @@ WIN_PROGID = "DeskLens.Archivo"
 WIN_EXTS = [".txt", ".md", ".log", ".json", ".csv", ".py", ".ps1", ".bat", ".xml", ".ini", ".yml", ".yaml", ".sql", ".php", ".js", ".css", ".html"]
 EXEC_EXTS = {".exe", ".bat", ".cmd", ".com", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".msi", ".scr", ".lnk", ".pif", ".reg", ".hta", ".cpl"}
 pending_open = []  # archivos que otra instancia de DeskLens pidió abrir en esta ventana (la ventana los recoge)
+ia_pedidos = {}  # 🤖 pedidos de desklens_ia.py: id → {pedido, estado: espera|visto|hecho|cancelado|error, destino, error}
+VISOR_EXT = {".pdf", ".docx", ".xlsx", ".xls", ".csv", ".tsv", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".avif", ".ico",
+             ".svg", ".mp3", ".wav", ".flac", ".aac", ".m4a", ".ogg", ".opus", ".mp4", ".m4v", ".webm", ".mov", ".ttf", ".otf",
+             ".woff", ".woff2"}  # se ven en DeskLens sin ser texto (ver formatos_desklens.md)
+
+
+def abre_aqui(ruta):
+    """¿Lo abre la ventana de DeskLens? Visor propio o texto que se puede leer (lo demás va con su programa)."""
+    p = Path(ruta)
+    if p.suffix.lower() in VISOR_EXT:
+        return True
+    try:
+        return read_text(p)[0] is not None if p.is_file() else p.suffix.lower() in TEXT_EXT or p.suffix == ""
+    except OSError:
+        return False
 
 
 def win_command():

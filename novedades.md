@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.171 · 2026-11-29 · 🤖 Pídele a tu IA que agregue o abra archivos en un proyecto
+- Desde Claude Code, Codex, Gemini u otra IA: «agrega informe.pdf al Material de Tienda Online y ábrelo». La IA te pregunta en qué carpeta (a, b, c…) y si copiar o mover; tú lo confirmas con un clic en DeskLens y el archivo se abre en una pestaña.
+- También puede crear un archivo nuevo en una carpeta del proyecto o abrir uno que ya esté. Si DeskLens no abre ese tipo, te lo dice; nunca escribe encima de otro archivo sin preguntarte.
+
 ## v1.170 · 2026-11-29 · Pantallas angostas (portátil y ventana a media pantalla)
 - La vista de un proyecto ya no se corta por la derecha en pantallas de 1366 px o menos: los botones se quedan solo con su icono (el nombre sale al pasar el ratón) y, si aun así no caben, la barra se desplaza de lado.
 - Con poco ancho, ⓘ Información flota encima a la derecha y, por debajo de unos 900 px, el árbol también es un cajón encima (▯ o Ctrl+B lo abre y lo cierra). El tablero pasa a una tarjeta por fila.

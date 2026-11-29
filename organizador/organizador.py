@@ -2526,6 +2526,118 @@ def restaurar_version(i, v):
     guardar_version(i)
 
 
+# ---------- 🤖 Una IA de fuera agrega, crea o abre archivos en las partes de un proyecto ----------
+# desklens_ia.py llama a /api/ia/*: primero «opciones» (qué carpetas tiene la parte, para que la IA pregunte cuál), luego
+# «pedir» con la elección; la ventana lo confirma con un clic antes de que ia_ejecutar() toque nada. Solo se escribe
+# dentro de carpetas de la propia ficha que estén aquí (estado ok/movida), y nunca encima de un archivo sin «reemplazar».
+
+def _llano(t):
+    t = unicodedata.normalize("NFD", str(t or "").lower())
+    return "".join(c for c in t if unicodedata.category(c) != "Mn").strip()
+
+
+def _busca(nombre, opciones, clave):
+    """Exacto (sin tildes ni mayúsculas) o, si no, los que lo contienen. Devuelve la lista de coincidencias."""
+    n = _llano(nombre)
+    exactos = [o for o in opciones if _llano(clave(o)) == n]
+    return exactos or [o for o in opciones if n and n in _llano(clave(o))]
+
+
+def _nombre_parte(p):
+    return p.get("nombre") or NOMBRE_TIPO.get(p.get("tipo", ""), p.get("tipo", ""))
+
+
+def ia_opciones(proyecto, parte=""):
+    """Proyecto y parte por su nombre → carpetas donde se puede escribir. Si no queda claro, la lista para elegir."""
+    fs = [f for f in fichas(ubicar_anclas=True) if f.get("estado") != "archivo"]
+    hall = _busca(proyecto, fs, lambda f: f.get("nombre", ""))
+    if len(hall) != 1:
+        return {"elegir": "proyecto", "aviso": "Ningún proyecto se llama así." if not hall else "Varios proyectos coinciden.",
+                "proyectos": [f["nombre"] for f in (hall or fs)]}
+    f = hall[0]
+    partes = [p for p in f.get("partes", []) if p.get("tipo") != "entornos"]
+    ps = partes if not parte else _busca(parte, partes, _nombre_parte) or [p for p in partes if _llano(p.get("tipo")) == _llano(parte)]
+    if not ps:
+        return {"elegir": "parte", "proyecto": f["nombre"], "aviso": f"«{f['nombre']}» no tiene la parte «{parte}».",
+                "partes": [_nombre_parte(p) for p in partes]}
+    carpetas = []
+    for p in ps:
+        for c in p.get("carpetas", []):
+            if c.get("estado") in ("ok", "movida") and c.get("ruta") and not c.get("acceso") and not c["ancla"].startswith("remota:"):
+                try:
+                    n = sum(1 for x in larga(c["ruta"]).iterdir() if x.is_file() and not x.name.startswith(".desklens"))
+                except OSError:
+                    n = None
+                carpetas.append({"letra": chr(97 + len(carpetas)), "ruta": c["ruta"], "parte": _nombre_parte(p), "archivos": n})
+    return {"proyecto": f["nombre"], "id": f["id"], "partes": sorted({_nombre_parte(p) for p in ps}), "carpetas": carpetas,
+            **({} if carpetas else {"aviso": "Esa parte no tiene ninguna carpeta en este equipo."})}
+
+
+def _destino_libre(d):
+    """«informe.pdf» ocupado → «informe (2).pdf», «informe (3).pdf»…"""
+    base, i, n = d, 2, d
+    while larga(n).exists():
+        n, i = base.with_name(f"{base.stem} ({i}){base.suffix}"), i + 1
+    return n
+
+
+def ia_validar(datos):
+    """Comprueba un pedido (sin tocar nada) y devuelve el pedido limpio con su «destino». ValueError si no vale."""
+    accion = datos.get("accion", "")
+    if accion not in ("copiar", "mover", "crear", "abrir"):
+        raise ValueError("Acción no válida: copiar, mover, crear o abrir.")
+    f = next((x for x in fichas(ubicar_anclas=True) if x["id"] == datos.get("id")), None)
+    if not f:
+        raise ValueError("Ese proyecto no existe.")
+    carpeta = str(datos.get("carpeta", ""))
+    validas = [c["ruta"] for p in f.get("partes", []) for c in p.get("carpetas", [])
+               if c.get("estado") in ("ok", "movida") and c.get("ruta") and not c.get("acceso") and not c["ancla"].startswith("remota:")]
+    if _llano(carpeta).rstrip("\\/") not in [_llano(v).rstrip("\\/") for v in validas]:
+        raise ValueError(f"Esa carpeta no es de «{f['nombre']}» (o no está en este equipo).")
+    origen = str(datos.get("origen", ""))
+    if accion == "abrir":
+        d = Path(carpeta) / str(datos.get("nombre", ""))
+        if not datos.get("nombre") or not larga(d).is_file():
+            raise ValueError("Ese archivo no está en esa carpeta.")
+        return {**datos, "proyecto": f["nombre"], "destino": str(d)}
+    if accion == "crear":
+        nombre = str(datos.get("nombre", "")).strip()
+        if not nombre or re.search(r'[\\/:*?"<>|]', nombre):
+            raise ValueError("Falta el nombre del archivo nuevo (sin carpetas ni caracteres raros).")
+        d = Path(carpeta) / nombre
+    else:
+        if not origen or not larga(origen).is_file():
+            raise ValueError("El archivo de origen no existe (solo archivos, no carpetas).")
+        d = Path(carpeta) / Path(origen).name
+        if _llano(origen) == _llano(str(d)):
+            raise ValueError("Ese archivo ya está en esa carpeta.")
+    conflicto = datos.get("conflicto", "")
+    if larga(d).exists():
+        if conflicto == "renombrar":
+            d = _destino_libre(d)
+        elif conflicto != "reemplazar" or accion == "crear":
+            return {**datos, "proyecto": f["nombre"], "destino": str(d), "existe": True}
+    return {**datos, "proyecto": f["nombre"], "destino": str(d)}
+
+
+def ia_ejecutar(v):
+    """Hace un pedido ya validado y confirmado. Devuelve la ruta final."""
+    v = ia_validar(v)  # otra vez: entre pedir y confirmar pudo cambiar algo
+    if v.get("existe"):
+        raise ValueError("Ya existe un archivo con ese nombre.")
+    d, accion = v["destino"], v["accion"]
+    if accion == "copiar":
+        shutil.copy2(larga(v["origen"]), larga(d))
+    elif accion == "mover":
+        shutil.move(str(larga(v["origen"])), str(larga(d)))
+    elif accion == "crear":
+        with open(larga(d), "x", encoding="utf-8", newline="") as fh:
+            fh.write(str(v.get("contenido", "")))
+    if accion != "abrir":
+        actividad("ia", f"IA: {accion} «{Path(d).name}» en {v['proyecto']}" + (f" (desde {v['origen']})" if v.get("origen") else ""), d)
+    return d
+
+
 # ---------- MAPA.md: «lee mi DeskLens / mis anclas» (M1) ----------
 
 def _rama(ruta):
@@ -2548,7 +2660,10 @@ def escribir_mapa():
               "desconectado": "⚠ disco no conectado", "falta": "⚠ no encontrada"}
     ln = ["# Mapa de proyectos de DeskLens",
           f"Generado: {datetime.now().strftime('%Y-%m-%d %H:%M')} · {len(fs)} proyecto(s). Lo mantiene DeskLens: no lo edites a mano.",
-          "Solo lectura: no muevas, renombres ni borres los archivos `.desklens-ancla` (unen cada carpeta con su proyecto).", ""]
+          "Solo lectura: no muevas, renombres ni borres los archivos `.desklens-ancla` (unen cada carpeta con su proyecto).",
+          f"Para agregar, crear o abrir un archivo en una parte de un proyecto usa `python \"{Path(__file__).resolve().parent.parent / 'desklens_ia.py'}\" opciones \"<proyecto>\" <parte>` "
+          "y luego copiar/mover/crear/abrir (`--help` lo explica). Antes de copiar, mover o crear, pregunta al usuario la carpeta (a, b, c…) y si copiar o mover; "
+          "él lo confirma también en la ventana de DeskLens.", ""]
     for f in sorted(fs, key=lambda x: x["nombre"].lower()):
         tec = ", ".join(f.get("tecnologia", []))
         ln.append(f"## {f['nombre']}  ({f['estado']} · {f['avance']} %{' · ' + tec if tec else ''})")
