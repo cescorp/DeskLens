@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.168 · 2026-11-29 · ＋ Añadir carpetas arrastrando en «Así queda»
+- Al crear un proyecto puedes arrastrar carpetas del explorador a una parte (Material, Otro…) y entran con ese tipo; si hay varias marcadas, van todas.
+- Las carpetas recién añadidas se arrastran a otra parte para cambiar su tipo, o de vuelta al explorador para quitarlas.
+
 ## v1.167 · 2026-11-21 · 🗂 Proyectos: el organizador que une las partes de cada proyecto (Fase 1a)
 - Icono nuevo en la cinta, 🗂 **Proyectos** (Ctrl+Shift+O): un tablero con una tarjeta por proyecto (estado, avance, partes, rama y cambios de git) y botones para abrir la carpeta, VS Code, Claude (con todas las partes del proyecto), la terminal y su web. Filtros por estado, orden y vista en tarjetas o lista.
 - **Buscar en discos**: marcas tus discos y DeskLens recorre solo los nombres de las carpetas (sin leer ni indexar nada) y propone qué carpetas forman cada proyecto (por ejemplo homeshape + su material en H: + su web en htdocs + sus respaldos). Confirmas con ✓/✗ (clic en cualquier parte de la tarjeta, o ☑ Todos / ☐ Ninguno) y **Ver detalles** abre el editor de jerarquía: arrastras carpetas entre partes, a «Sin proyecto» o a otro proyecto (Ctrl: compartirla). No se mueve ningún archivo.

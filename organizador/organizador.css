@@ -575,3 +575,11 @@ td.oredc{max-width:300px}td.oredc .otruta{display:inline-block;max-width:calc(10
 .onvnfila input:not([type]){font:inherit;font-size:13px;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:170px}
 .onvnfila .onvnd{flex:1;min-width:200px}.onvnfila .onvnd input{flex:1;width:auto}
 .onvnuevo{color:#2a7d4f;font-weight:600}
+
+/* arrastrar y soltar en ＋ Añadir carpetas (2026-11-24) */
+.onvv .onvfaltas{display:none;margin:8px 0 0 18px}
+.onvarr-exp .onvv .onvfaltas,.onvarr-arbol .onvv .onvfaltas{display:block}.onvv .onvfalta{opacity:.6}
+.onvv [draggable="true"],.onvexi[draggable="true"]{cursor:grab}
+.onvarr .onvv [data-dtipo]{border-radius:6px;outline:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px}
+.onvarr-arbol .onvexl{outline:2px dashed color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:-3px}
+.onvv .onvsobre,.onvexl.onvsobre{background:color-mix(in srgb,var(--accent) 14%,transparent);outline:2px solid var(--accent)!important;opacity:1!important}

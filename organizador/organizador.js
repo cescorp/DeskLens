@@ -577,15 +577,16 @@
       if (!pr && !F.raiz_nombre) { T.innerHTML = '<p class="ohint" style="padding:16px">Aquí se verá el proyecto: la ★ arriba, sus etapas en fila y las demás partes colgando de ella.</p>'; return; }
       if (!pr && !f && !N.nombre.trim()) { T.innerHTML = '<p class="ohint" style="padding:16px">Aquí se verá el proyecto. Añade carpetas (la primera será la ★), o escribe solo el nombre para crearlo sin carpetas («Contenedor con nombre»).</p>'; return; }
       const fila = ({ c, p }) => { const esP = !F.raiz_nombre && c.ancla === F.principal;
-        return `<div class="onodo raiz ${c._nuevo ? 'onvflash' : ''} ${esP ? 'oprincipal' : ''}" title="${esc(c.ruta || '')}"><span class="otw"></span>${esP ? svgI('principal', 'var(--accent)', 'Carpeta principal') : ''}${c.acceso ? svgI('documentos', COLT[p.tipo]) : icoC(c, p.tipo)}<span class="onom">${esc(c.nombre)}</span>${c.acceso ? '<small>↗ acceso</small>' : ''}${esP ? '<small>principal</small>' : p.tipo === 'entornos' ? `<small>${esc(c.etapa || '')}</small>` : ''}${c.git ? '<span title="git">⎇</span>' : ''}</div>`; };
+        const ni = !esP && /^nv\d+$/.test(c.ancla) && p.tipo !== 'entornos' ? c.ancla.slice(2) : '';
+        return `<div class="onodo raiz ${c._nuevo ? 'onvflash' : ''} ${esP ? 'oprincipal' : ''}" title="${esc(c.ruta || '')}${ni ? ' · arrastra a otra parte, o al explorador para quitarla' : ''}" ${ni ? `draggable="true" data-ni="${ni}"` : ''}><span class="otw"></span>${esP ? svgI('principal', 'var(--accent)', 'Carpeta principal') : ''}${c.acceso ? svgI('documentos', COLT[p.tipo]) : icoC(c, p.tipo)}<span class="onom">${esc(c.nombre)}</span>${c.acceso ? '<small>↗ acceso</small>' : ''}${esP ? '<small>principal</small>' : p.tipo === 'entornos' ? `<small>${esc(c.etapa || '')}</small>` : ''}${c.git ? '<span title="git">⎇</span>' : ''}</div>`; };
       const fuera = c => F.raiz_nombre || c.ancla !== F.principal; // con nombre, la ★ es una carpeta más
       const etapas = todas.filter(x => x.p.tipo === 'entornos' && fuera(x.c));
       const cadena = i => i >= etapas.length ? '' : `<div class="orama oetapa">${fila(etapas[i])}<div class="ohijos">${cadena(i + 1)}</div></div>`;
       const partes = F.partes.map(p => ({ p, cs: p.carpetas.filter(fuera) })).filter(x => x.p.tipo !== 'entornos' && x.cs.length);
       const raiz = pr ? fila(pr) : `<div class="onodo oparten oraiznom"><span class="otw"></span>${svgI('etiqueta', 'var(--accent)')}<span class="onom">${esc(F.nombre)}</span><small>contenedor con nombre</small></div>`;
       const bloque = F.raiz_nombre && etapas.length ? `<div class="orama obloque"><div class="onodo oparten"><span class="otw"></span>${icoT('entornos')}<span class="onom">Entornos</span><small>${etapas.length}</small></div><div class="ohijos">${cadena(0)}</div></div>` : cadena(0);
-      T.innerHTML = `<div class="orama oraiz">${raiz}<div class="ohijos">${bloque}${partes.map(({ p, cs }) => `<div class="orama"><div class="onodo oparten"><span class="otw"></span>${icoT(p.tipo)}<span class="onom">${esc(p.nombre)}</span><small>${cs.length}</small></div>
-        <div class="ohijos">${cs.map(c => `<div class="orama">${fila({ c, p })}</div>`).join('')}</div></div>`).join('')}</div></div>`;
+      T.innerHTML = `<div class="orama oraiz">${raiz}<div class="ohijos">${bloque}${partes.map(({ p, cs }) => `<div class="orama" data-dtipo="${p.tipo}"><div class="onodo oparten"><span class="otw"></span>${icoT(p.tipo)}<span class="onom">${esc(p.nombre)}</span><small>${cs.length}</small></div>
+        <div class="ohijos">${cs.map(c => `<div class="orama">${fila({ c, p })}</div>`).join('')}</div></div>`).join('')}</div></div><div class="onvfaltas">${Object.keys(TIPO).filter(t => t !== 'entornos' && !partes.some(x => x.p.tipo === t)).map(t => `<div class="orama onvfalta" data-dtipo="${t}"><div class="onodo oparten"><span class="otw"></span>${icoT(t)}<span class="onom">${esc(TIPO[t][1])}</span><small>suelta aquí</small></div></div>`).join('')}</div>`;
       marcarUltimos(T);
     }
     let tokV = 0;
@@ -690,7 +691,7 @@
       const relPadre = r => { const t = r.slice(ex.ruta.replace(/[\\/]+$/, '').length).replace(/^[\\/]+/, ''); const k = t.search(/[\\/][^\\/]*$/); return k < 0 ? '' : t.slice(0, k) + '\\'; };
       const fila = (x, i, conRuta) => {
         const ya = yaEsta(x.ruta), marcable = ex.ruta && (modo === 'archivo' ? !x.dir : x.dir), rp = conRuta ? relPadre(x.ruta) : '';
-        return `<div class="onvexi ${x.atenuada ? 'gris' : ''}" data-e="${i}" tabindex="-1"><input type="checkbox" tabindex="-1" ${!marcable || ya ? 'disabled' : ''} ${ya ? 'checked' : E.marcadas.has(x.ruta) ? 'checked' : ''}>
+        return `<div class="onvexi ${x.atenuada ? 'gris' : ''}" data-e="${i}" tabindex="-1" ${marcable && !ya ? 'draggable="true"' : ''}><input type="checkbox" tabindex="-1" ${!marcable || ya ? 'disabled' : ''} ${ya ? 'checked' : E.marcadas.has(x.ruta) ? 'checked' : ''}>
           <span class="onvexn" ${x.dir ? 'data-entra' : ''} title="${esc(x.ruta)}">${x.dir ? '📁' : fileIcon ? fileIcon(x.nombre) : '📄'} ${resaltar(x.nombre, E.q)}${rp ? `<small class="onvpadre"> ${esc(rp)}</small>` : ''}</span>${x.tipo?.length ? `<small>${esc(x.tipo.join(' · '))}</small>` : ''}${ya ? '<small>✓ en la lista</small>' : ''}</div>`;
       };
       const entrar = x => x.dir && explorar(modo, x.ruta), aqui = ex.ruta ? ex.ruta.split(/[\\/]/).filter(Boolean).pop() || ex.ruta : '';
@@ -739,9 +740,53 @@
         else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); entrar(E.vis[i]); }
         else if (e.key === 'Escape' && (E.q || E.res)) { e.preventDefault(); e.stopPropagation(); inQ.focus(); inQ.onkeydown(e); }
       };
+      E.ruta = ex.ruta;
       lista();
       btnM.onclick = async () => { const rs = [...E.marcadas]; E.marcadas.clear(); for (const r of rs) await anadir(r, { archivo: modo === 'archivo', silencio: true }); explorar(modo, ex.ruta); };
     }
+    // ---- arrastrar y soltar (aprobado 2026-11-24): del explorador a una parte del Árbol (con las marcadas), entre partes, y del Árbol al explorador para quitar ----
+    const ARR = 'application/x-desklens-nv'; let arr = null;
+    const refrescarExp = () => { if (N.exp?.ruta !== undefined && !$n('#nvExp').hidden) explorar(N.exp.modo, N.exp.ruta); };
+    d.addEventListener('dragstart', e => {
+      const t = e.target.closest?.('[draggable="true"]'); if (!t) return;
+      if (t.matches('.onvexi')) {
+        const E = N.exp, x = E?.vis?.[+t.dataset.e]; if (!x) return;
+        const rutas = E.marcadas.has(x.ruta) ? [...E.marcadas] : [x.ruta]; // arrastrando una marcada, van todas las marcadas
+        arr = { de: 'exp', rutas, archivo: E.modo === 'archivo' };
+      } else if (t.dataset.ni !== undefined) arr = { de: 'arbol', it: N.items[+t.dataset.ni] };
+      else return;
+      e.dataTransfer.setData(ARR, '1'); e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setDragImage?.(t, 12, 12);
+      d.classList.add('onvarr', arr.de === 'exp' ? 'onvarr-exp' : 'onvarr-arbol');
+      if (arr.de === 'exp' && arr.rutas.length > 1) flash(`${arr.rutas.length} marcadas`);
+    }, { signal: ac.signal });
+    const destino = e => {
+      if (!arr) return null;
+      const g = e.target.closest?.('#nvV [data-dtipo]');
+      if (g) return arr.de === 'arbol' && arr.it?.tipo === g.dataset.dtipo ? null : g;
+      return arr.de === 'arbol' ? e.target.closest?.('#nvExp .onvexl') : null;
+    };
+    const limpiarArr = () => { arr = null; d.classList.remove('onvarr', 'onvarr-exp', 'onvarr-arbol'); d.querySelectorAll('.onvsobre').forEach(x => x.classList.remove('onvsobre')); };
+    d.addEventListener('dragover', e => {
+      const g = destino(e);
+      d.querySelectorAll('.onvsobre').forEach(x => x !== g && x.classList.remove('onvsobre'));
+      if (!g) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move'; g.classList.add('onvsobre');
+    }, { signal: ac.signal });
+    d.addEventListener('drop', async e => {
+      if (e.dataTransfer.types.includes(ARR)) { e.preventDefault(); e.stopPropagation(); } // fuera de un destino no pasa nada (sin el aviso general)
+      const g = destino(e), a = arr; limpiarArr(); if (!g || !a) return;
+      if (!g.dataset.dtipo) { quitarIt(a.it); flash(`«${a.it.nombre}» quitada`); refrescarExp(); return; }
+      const tipo = g.dataset.dtipo, nom = TIPO[tipo][1];
+      if (a.de === 'arbol') { a.it.tipo = tipo; a.it.etapa = ''; N.nuevo = a.it.ruta; pintar(); flash(`«${a.it.nombre}» → ${nom}`); return; }
+      if (N.exp) for (const r of a.rutas) N.exp.marcadas.delete(r);
+      for (const r of a.rutas) {
+        const ya = N.items.find(x => normRuta(x.ruta) === normRuta(r));
+        if (ya) { ya.tipo = tipo; ya.etapa = ''; } else await anadir(r, { tipo, archivo: a.archivo, silencio: a.rutas.length > 1 });
+      }
+      pintar(); refrescarExp(); if (a.rutas.length > 1) flash(`${a.rutas.length} → ${nom}`);
+    }, { signal: ac.signal });
+    d.addEventListener('dragend', limpiarArr, { signal: ac.signal });
     // ---- la ruta escrita: autocompletar con las carpetas de su carpeta de arriba ----
     const inR = $n('#nvR'), cacheEx = new Map(); let tR;
     inR.oninput = () => { clearTimeout(tR); tR = setTimeout(async () => {

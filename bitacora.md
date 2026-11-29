@@ -1,6 +1,52 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-24 · ＋ Añadir carpetas: arrastrar y soltar en «Así queda»
+`organizador.js › nuevoProyecto`: en el Árbol, una fila del explorador se suelta sobre una parte (Material, Otro…) y entra con ese tipo; si estaba marcada, van todas las marcadas. Las filas nuevas del Árbol se arrastran a otra parte (cambia su tipo) o al explorador (se quitan de la lista). Mientras se arrastra salen las partes que faltan («suelta aquí»). Entornos fuera (pide etapa); lo que ya estaba en el proyecto no se mueve aquí. El `drop` corta la propagación para que no salga el aviso general «Soltar aquí no hace nada». Probado en la copia aislada con eventos simulados; falta con el ratón en la ventana real (reiniciar DeskLens).
+
+## 2026-11-24 · 🔁 Traspaso: estado al cierre para seguir con otra IA
+Complementa el traspaso del 2026-11-22 (más abajo: datos, pruebas, copia aislada, reglas del usuario y trampas, todo sigue valiendo).
+**Estado de git.**
+- Rama de trabajo **`privado`**, en `076d57e`, solo en este PC y **nunca se sube**. Encima de `41c70c8` lleva dos commits:
+  - `8860431`: 🖧 parte 2, abrir por la red.
+  - `076d57e`: index.html separado en `ui/`.
+- `publico` = `origin/publico` = `41c70c8`; no se tocó.
+- Antes de trabajar, `git switch privado`: la sesión empezó en `publico` por error.
+- Árbol de trabajo limpio salvo esta bitácora.
+
+**Hecho en esta sesión (2026-11-22 a 24).**
+- **Vista del proyecto:**
+  - 3 pestañas en una fila.
+  - ▯ y Ctrl+B ocultan el árbol.
+  - ⓘ a la derecha (Ctrl+J), con los commits del archivo y el comparador.
+  - Arreglos de la cinta.
+- **🖧 parte 2:** abrir por la red las carpetas de otro equipo (ver la entrada del 2026-11-23).
+- **Diseño del 🛢 Respaldo de BD:** punto 10, en pendientes, esperando el ok.
+- **Ramas:** quedaron solo `publico` y `privado`.
+- **Análisis responsive:**
+  - Medido a 1366, 1024 y 800 px.
+  - Se partió en 3 partes y la **parte 1** (separar el index) está hecha.
+
+**Dónde está el código de la ventana (nuevo).**
+- `index.html` (203 líneas: cabecera y HTML).
+- `ui/estilos/01-base … 07-ventanas.css`.
+- `ui/js/01-base.js … 15-ventana.js` + `99-arranque.js`.
+- `desklens.pyw › ui_unido()` los une por orden de nombre y los sirve en `/ui/app.css` y `/ui/app.js`: el navegador recibe **un solo script**, como antes.
+- Para buscar una función: `grep -n "function nombre" ui/js/*.js`.
+- Un error de la consola en `app.js:NNNN`: el comentario `/* ===== ui/js/… ===== */` de encima dice de qué archivo viene.
+- `organizador/` no cambió de sitio.
+
+**Lo que sigue, detallado y en un solo bloque:** `## Pendientes › ▶ Próximos pasos detallados` (A · responsive angostas, B · responsive teléfono, C · trabajo en red, D · fallo `gitStatsDraw`). El usuario elige el orden. Lo último que vio dibujado y le pareció bien es **A**; no ha dicho cuál toca.
+
+**Avisos.**
+- **La ventana real de DeskLens necesita cerrarse y abrirse** para cargar `ui/`: su servidor viejo no conoce `/ui/`. Si recarga antes, sale un aviso a pantalla completa.
+- La copia aislada (`127.0.0.1:8799`) usa la carpeta común simulada `…\scratchpad\red\DeskLens` de la sesión anterior, con los equipos PC-CASA (`pc: localhost`, comparte `C$`) y PC-APAGADA.
+- Los `Sueltos` de la config copiada son archivos **reales** del usuario, algunos con datos privados: no abrirlos para probar; usar las carpetas de `demo`.
+- Los PDF de `demo` son de 2 a 4 bytes (falsos); para el visor hay uno válido, `demo\nuevo\docs_tienda\prueba-visor.pdf`.
+- **Trampas nuevas al editar:**
+  - `ui/js/*.js`, `index.html` y `organizador.js` van con CRLF.
+  - Los scripts de parche escritos con el editor de archivos también quedan con CRLF: normalizar con `.replace("\r\n", "\n")` antes de buscar texto de varias líneas.
+
 ## 2026-11-24 · index.html separado en `ui/` (responsive, parte 1)
 Corte mecánico, sin cambiar una sola línea: el `<style>` (1306 líneas) → `ui/estilos/01-base … 07-ventanas.css` y el `<script>` grande (8922 líneas) → `ui/js/01-base … 15-ventana.js` + `99-arranque.js`, cortados en los títulos `// ---------- …` (en el CSS, siempre fuera de cualquier bloque). `index.html` queda en 203 líneas: cabecera, HTML y `<link href="/ui/app.css">` / `<script src="/ui/app.js">` en el mismo sitio. `desklens.pyw`: `ui_unido(carpeta)` une los archivos por orden de nombre con un comentario `/* ===== ui/js/NN-….js ===== */` delante de cada uno, servido por `send_texto` sin caché. **El navegador sigue recibiendo un solo script**, así que las funciones se ven entre archivos igual que antes (no hay riesgo de orden de arranque); un archivo nuevo entra solo por su nombre (el número marca el orden). Si `/ui/app.js` no carga (servidor viejo sin la ruta), el `onerror` del `<script>` tapa la ventana con «ciérralo y vuelve a abrirlo».
 Comprobado: la unión de los trozos = el index.html anterior, carácter por carácter (839 286); `node --check` de cada archivo y de la unión; `test_desklens.py` (lee las funciones del chat de `ui_unido("js")`) y `test_organizador.py` en OK; copia aislada sin errores nuevos en consola: novedades, Explorador, buscar, Git y Git a pantalla completa (Ignorados, Estadística, Historial, commit), consola, IA, ⚙ Ajustes, 🗂 Proyectos, editor y Ctrl+F, ⇆ comparador de 2 y 3 columnas, visor PDF, imagen, vista dividida. Único error visto: `gitStatsDraw` (ya existía; en pendientes). **La ventana real necesita reiniciar DeskLens** (su servidor no tiene la ruta `/ui/`).
@@ -43,7 +89,7 @@ Las fichas de prueba usan carpetas de prueba temporales (nunca anclar carpetas r
 - `abrirDlg` reutiliza el mismo `<dialog>`: lo que una ventana deja (estilos, `onclose`, variables CSS) hay que limpiarlo al cerrar; el `close` de la anterior puede llegar tarde (`if (d.open) return`).
 - Los clics sobre lo que flota en la pizarra deben `aislar()` para que Cytoscape no los tome como «clic en el fondo».
 **Últimos commits de la sesión** (los más nuevos primero): carpeta nueva (este) · tarjeta con solo lo necesario `7e11a1b` · carpetas 🔗 por ruta `95da561` · pestañas por proyecto y Sueltos `87dd530` · compartir entre equipos parte 1 `50d4416` · ☑ Pendientes `3eec60f` · 🚦 Ordenar entornos `a1caaf5` · filtro y fluidez `1313a81` · sin montarse `f149fb9` · foco/filtro/explorador `b0c6810`.
-**Siguiente paso sugerido** (lo decide el usuario): 10 · aviso de respaldo de BD, 12 · buscador global, 🖧 partes 3 y 4 + refresco en vivo; luego probar en la ventana real y juntar con `main`.
+**Siguiente paso sugerido** (lo decide el usuario): ver el traspaso del 2026-11-24 (arriba) y `## Pendientes › ▶ Próximos pasos detallados`; además siguen 10 · respaldo de BD y 12 · buscador global.
 
 ## 2026-11-22 · Organizador: ⓘ a la derecha con los commits del archivo, y arreglos de la cinta
 **Arreglos.** (1) La versión anterior metía el árbol del proyecto en `toggleSide`, que también usa `sideView` (📁 🔍 ⎇): con el proyecto, esos botones plegaban el árbol en vez de la barra. Ahora `toggleSide` vuelve a ser solo la barra y `togglePanelIzq` (▯ y Ctrl+B) decide; `orgPanelIzq.activo()` exige además `orgEnProyecto()`. (2) Clic en 📁/🔍/⎇ con el tablero abierto: el capturador de `#ribbon` cerraba y luego `sideView` lo tomaba como «otro clic en la vista que ya se ve» y ocultaba la barra (fallo de antes); ahora para el clic, cierra y llama `sideView(v, true)`. (3) `abrir()` con `O.pantalla === 'proyecto'` (se cerró dentro de un proyecto) no volvía a `entrarTabs`: salían las pestañas normales y `orgEnProyecto()` era falso.
@@ -540,14 +586,117 @@ Abrir un archivo desde la pantalla completa de Git la cierra (tapa las pestañas
 En otro equipo sin Python, al aceptar instalarlo con winget, el instalador fallaba. La función se llamaba `Winget` y dentro ejecutaba `winget …`: PowerShell no distingue mayúsculas, así que se llamaba a sí misma sin fin. Ahora es `Usar-Winget` y llama a `winget.exe`. En este equipo no salía porque todo estaba instalado y nunca se llegaba ahí. Comprobado ejecutando la función con `winget show` (responde winget, sin bucle) y revisando que ninguna otra función del script se llame como un programa o cmdlet.
 
 ## Pendientes
+### ▶ Próximos pasos detallados (2026-11-24): responsive y trabajo en red
+Un solo bloque con todo lo que sigue en estos dos frentes (sustituye a las líneas sueltas que había). **El orden lo decide el usuario**: antes de cada parte, dibujarla en texto y esperar su «ok». Cada parte, con commit aparte en `privado` (solo cuando lo pide).
+
+**A · Responsive, parte 2: pantallas angostas (800–1600 px)**, dibujada el 2026-11-24 y pendiente de ok. Medido en la copia aislada:
+
+| Pantalla | 1366 px | 1024 px | 800 px |
+|---|---|---|---|
+| Vista del proyecto | ❌ mide 1527 px y se corta | ✔ solo con iconos | ✔, pero ⓘ ocupa la mitad |
+| Tablero | ✔ | ✔ | ❌ mide 841 px |
+| DeskLens normal | ✔ | ✔ | ✔ |
+| Git a pantalla completa | ✔ | ✔ | ⚠ tres columnas ilegibles |
+
+1. [ ] **Arreglo de raíz.**
+   - El `main{display:grid}` de `ui/estilos/04-pestanas.css` no define columnas: la barra del proyecto (`.obarra`, 1515 px con textos) lo ensancha a 1527 px.
+   - Arreglo: `main{grid-template-columns:minmax(0,1fr)}`, y `min-width:0` en `#org`, `.oadmbody`, `.opiz`. Probado inyectado: la vista vuelve a 1322 px.
+2. [ ] **Barra del proyecto por *container queries*.**
+   - Hoy se adapta con `@media (max-width:1250px)` en `organizador.css`, que mira la ventana y no el espacio de la barra.
+   - Con `container-type:inline-size` en la caja de la barra:
+     - ≥ 1520 px: con texto.
+     - 1100–1520 px: las acciones (Unir, Nota libre, Plegar, Ordenar, Comparar, Guardar versión) solo con icono.
+     - 800–1100 px: también pestañas y vistas solo con icono.
+     - < 800 px: las acciones van a un menú **⋯ Más ▾**.
+   - El título sigue saliendo al pasar el ratón.
+3. [ ] **Panel ⓘ y árbol.**
+   - ≥ 1200 px: columnas, como hoy.
+   - 900–1200 px: ⓘ flota encima a la derecha, con sombra; Esc o ✕ lo cierran.
+   - < 900 px: el archivo o la pizarra a todo lo ancho; ▯ y ⓘ abren cajones encima.
+   - Se sigue recordando por proyecto (`O.adm.sinArbol`, `info.abierto`).
+4. [ ] **Cabecera del proyecto.**
+   - La barra de avance se acorta y luego se oculta (queda el %).
+   - «⎇ master · 1 cambio» pasa a «⎇ 1».
+   - 📂 VS ✦ >_ van a un ⋯ si no caben.
+5. [ ] **Tablero < 900 px.**
+   - Una tarjeta por fila.
+   - La barra en dos filas: el filtro y el orden abajo.
+   - El aviso «N sin ficha» en una línea, con el botón debajo.
+6. [ ] **Git a pantalla completa < 1000 px** (`ui/js/07-git-completo.js`, `ui/estilos/03-git.css`): dos columnas, con «Historial» y «Commit · Cambios» como pestañas.
+7. [ ] **Ventanas** (＋ Nuevo, 💽 Discos, ⇆ Comparar, ⚙ Ajustes, `#dlg`, `#orgDlg`): `max-width:calc(100vw - 32px)`; las tablas se desplazan dentro de su caja.
+8. [ ] **De paso:** el cuadro de Ctrl+F del editor sale encima del árbol en la vista del proyecto (debería ir arriba a la derecha de su panel).
+9. [ ] **Probar** en la copia aislada a 1600, 1366, 1280, 1024 y 800 px.
+   - Script de medición: botones con `getBoundingClientRect().right > innerWidth` deben dar **0** en cada pantalla.
+   - Capturas de Contenedor, Flujo y Red (con y sin ⓘ), tablero, Git y ventanas.
+
+**B · Responsive, parte 3: todo hasta 375 px (tableta y teléfono)**
+1. [ ] Una columna: árbol, ⓘ e IA como cajones; barra de navegación abajo (🗂 ☑ 💬 ⎇).
+2. [ ] Tacto:
+   - Botones de al menos 40 px.
+   - Pulsación larga en lugar del clic derecho.
+   - Lo que hoy sale al pasar el ratón, visible en ⓘ.
+   - Cytoscape ya acepta el dedo.
+3. [ ] En el teléfono:
+   - Tablero, ☑ Pendientes, 💬 Notas, leer archivos, ver commits y estado de cada PC.
+   - Solo lectura (o nada): editor de código serio, terminal, fusionar, editar Flujo/Red, arrastrar carpetas.
+4. [ ] El diseño se prueba ya con el navegador a 375 px. **Usarlo desde el celular espera a C.6 (emparejar)**: hoy DeskLens solo acepta `127.0.0.1`.
+
+**C · Trabajo en red (🖧 Compartir, camino mixto)**
+- Meta: desde una PC (p. ej. PC-SISTEMAS) ver las 4 PC del proyecto, sus carpetas, notas y pendientes, y hacer commit/pull/push/merge en cualquiera, como en VS Code.
+- Hecho: parte 1 (carpeta común, `50d4416`) y parte 2 (abrir por la red, `8860431`).
+
+1. [ ] **Probar la parte 2 con las PC reales.**
+   - Cada PC, con esta versión de DeskLens y la misma carpeta común (⚙ Ajustes › 🗂 Proyectos › 🖧).
+   - En PC2, la carpeta del proyecto debe estar **dentro de una carpeta compartida de Windows**, con permiso de escritura para el usuario de PC1.
+   - Comprobar en PC1:
+     - Sale «🌐 PC2».
+     - Abre, edita y guarda.
+     - ⓘ muestra los commits.
+     - Commit bloqueado con su aviso.
+     - Con PC2 apagada: «○ PC2 sin conexión» al instante.
+   - Mirar si git dice «dubious ownership» (con `\\localhost` no sale; el arreglo `git_red_seguro` ya está puesto).
+2. [ ] **Decidir el índice de lo de red.** Hoy las 🌐 de otro equipo no entran al buscador, y las de una carpeta de red añadida en 💽 entran solo con nombres. ¿Entran también con nombres las de otro equipo?
+3. [ ] **Alias y 👤 asignado a** (☑ Pendientes multiusuario, pedido el 2026-11-22).
+   - Alias por DeskLens, «Ana · PC2», en ⚙ Ajustes y publicado en `equipos/<equipo>.json`.
+   - En cada pendiente: «anotó», «hecho por» y **👤 asignado a** (los alias conocidos).
+   - Filtro **«Mis pendientes»** y aviso al refrescar cuando te asignan uno.
+4. [ ] **Parte 5 · Git con escritura en otra PC** (camino A, por la carpeta compartida).
+   - Selector **[PC2 «Pruebas» ▾]** en ⎇ Git; commit, pull, push y merge sobre `\\PC2\…`, con git ejecutándose en tu PC.
+   - Quitar el bloqueo de `post()` en `desklens.pyw` para lo elegido a propósito.
+   - Conflictos con el ⇆ comparador.
+   - Fila **🖥 Equipos** en 📋 Proyecto: PC, alias, ruta, rama y estado (✔ limpio · ✎ cambios · ↓ por bajar · ○ sin conexión).
+5. [ ] **Parte 3 · Cambios a la vez.**
+   - Sello de versión por ficha.
+   - Si cambió en otro equipo mientras la tenías abierta: «Ver qué cambió» (⇆) · «Quedarme con lo de PC-X» · «Guardar lo mío».
+   - Las notas 💬 se guardan una a una.
+   - **Refresco en vivo**: mirar la carpeta común cada pocos segundos.
+6. [ ] **Parte 6 · Emparejar DeskLens ↔ DeskLens** (camino B).
+   - DeskLens escucha también en la red local (hoy `guard()` solo acepta Host `127.0.0.1`/`localhost`), solo para equipos emparejados.
+   - Emparejamiento:
+     - ⚙ › «Permitir que otro DeskLens me maneje» muestra un código de 6 cifras (5 min).
+     - En la otra PC: 🖥 Equipos › ＋ Añadir PC › código.
+     - Se guarda una clave por equipo.
+   - Regla del Firewall solo para la red privada.
+   - Las órdenes de git se ejecutan **en esa PC**, con sus credenciales: rápido y sirve para un VPS.
+   - Nunca viajan contraseñas.
+   - Abre la puerta al celular (B.4).
+7. [ ] **Parte 4 · Filtro del tablero por equipo**: «Todos · Con algo aquí · PC-CASA · …».
+8. [ ] **Opcional · Pasar de etapa con git** (dibujado el 2026-11-23, antes de elegir el camino mixto).
+   - Un remoto por etapa (`pruebas`, `calidad`, `produccion`) y `receive.denyCurrentBranch updateInstead` en cada PC.
+   - «Pasar a Calidad» envía **exactamente** el commit de Pruebas, con la lista de commits que entran.
+   - Producción: aviso en rojo y una marca `prod-AAAA-MM-DD`.
+   - Aviso de lo que no viaja: `.env`, `uploads/`, base de datos.
+
+**D · Fallo encontrado (ya existía).**
+- [ ] `gitStatsDraw` (`ui/js/07-git-completo.js`) hace `innerHTML` sobre null si la 📊 Estadística termina de cargar después de cambiar de pestaña o salir de Git a pantalla completa. Comprobar que su bloque sigue en la página antes de pintar.
+
+### Otros pendientes generales
 - [ ] Probar en la ventana real: lectura de PDF en el chat, números de página del PDF creado, panel 🔗 en uso diario.
 - [ ] Medir la carga fija de Gemini y Codex cuando estén conectados.
 - [ ] Probar en la ventana real la edición a mano de Word, imágenes y PDF (hecha el 2026-11-02).
 - [ ] Decidir: aviso «⏳ Sin actividad», nivel 4 de formatos (LibreOffice/ffmpeg).
 - [ ] Probar en el Explorador real «🪟 Abrir desde Windows» (hecho el 2026-11-04, probado solo en una clave de prueba).
 - [ ] Nota de Obsidian sobre el modo mínimo de Claude: propuesta, pendiente de aprobación del usuario.
-- [ ] **Fallo visto al separar el index (ya existía):** `gitStatsDraw` hace `innerHTML` sobre null si la 📊 Estadística termina de cargar después de cambiar de pestaña o salir de Git a pantalla completa (`ui/js/07-git-completo.js`). Comprobar que el bloque sigue en la página antes de pintar.
-- [ ] **Responsive, parte 2 · pantallas angostas** (fase A dibujada el 2026-11-24): `main{grid-template-columns:minmax(0,1fr)}` (la barra del proyecto ensancha todo a 1527 px en 1366), barra por *container queries* (texto · iconos · ⋯ Más), ⓘ y árbol flotando < 1200, tablero < 900, Git en dos columnas < 1000, ventanas nunca más anchas que la pantalla. **Parte 3 · todo responsive** hasta 375 px (cajones, barra abajo, tacto); usarlo desde el celular espera a la parte 6 (emparejar).
 
 ### Módulo manejador de proyectos (acordado el 2026-11-20)
 Problema: cada proyecto está repartido entre G: (código), H: (material) y `C:\xampp\htdocs` (web). Decisión: no mover nada; DeskLens une las partes de cada proyecto (Opción B «Hub»). Módulo propio y desactivable, en su rama. Primero se resuelve que la ventana no se abra con Edge.
@@ -571,7 +720,7 @@ Fases: **1** → 1, 2, 3, 4, 5, 8 · **2** → 7, 9, 11 · **3** → 6, 10, 12.
 Descartado: Gantt y dependencias, kanban de tareas, registro de horas, responsables y roles, chat de equipo, presupuesto, nube, instalar Vikunja/Plane/Focalboard, usar solo la extensión Project Manager de VS Code, notificaciones por correo.
 
 #### Lo que falta del organizador (al 2026-11-22, rama `privado`)
-Hecho hasta aquí: Fase 1 completa (1a y 1b), punto 7 de la Fase 2 (☑ Pendientes) y la parte 1 de 🖧 Compartir entre equipos. El orden lo decide el usuario: esto es la lista, no un plan.
+Hecho hasta aquí: Fase 1 completa (1a y 1b), punto 7 de la Fase 2 (☑ Pendientes) y las partes 1 y 2 de 🖧 Compartir entre equipos (al 2026-11-24). El orden lo decide el usuario: esto es la lista, no un plan.
 
 **Fase 2 · Orden**
 - [ ] **9 · Detector de desorden** (botón 🧹 en el tablero, sobre `carpetas.db` del último recorrido; nunca borra ni mueve):
@@ -609,16 +758,7 @@ Hecho hasta aquí: Fase 1 completa (1a y 1b), punto 7 de la Fase 2 (☑ Pendient
 
 Meta (2026-11-23): desde una sola PC (ej. PC-SISTEMAS) ver las 4 PC del proyecto, sus carpetas, notas y pendientes, y hacer commit/pull/push/merge en cualquiera de ellas, como en VS Code; varios programadores comparten el proyecto. **Camino elegido: mixto.** Carpetas compartidas (A) para ver y editar archivos y para la carpeta común; **DeskLens ↔ DeskLens** (B) para órdenes en otra PC y para un VPS. Orden por fases: parte 2 → alias y asignados → git con escritura en otra PC → emparejar → parte 3 y refresco en vivo.
 - [x] **Parte 2 · Abrir por la red** (hecha 2026-11-23; falta probarla con los equipos reales): ruta del otro equipo → `\\PC\recurso\…` por sus carpetas compartidas, «🌐 PC-X», git solo de lectura, 💽 Discos › 🌐 Carpetas de red.
-  - [ ] Índice: las 🌐 de otro equipo (traducidas, no registradas aquí) no entran al buscador; las ancladas en una carpeta de red añadida aquí entran solo con nombres. Decidir si las de otro equipo entran también con nombres.
-- [ ] **Parte 3 · Cambios a la vez**: si la ficha cambió en otro equipo mientras la tenías abierta, aviso con «Ver qué cambió» (⇆ Comparar) · «Quedarme con lo de PC-X» · «Guardar lo mío». Necesita un sello de versión por ficha. Las notas 💬 se guardan una a una.
-- [ ] **Parte 4 · Filtro del tablero por equipo**: «Todos · Con algo aquí · PC-CASA · …».
-- [ ] **Refresco en vivo**: ver lo que cambia otro equipo sin recargar (mirar la carpeta común cada pocos segundos).
-- [ ] **☑ Pendientes multiusuario** (pedido el 2026-11-22): que la lista de pendientes sirva para trabajar en red entre varias personas/equipos (quién lo anotó, quién lo hizo, cambios de otro equipo sin pisarse; va con la parte 3 y el refresco en vivo).
-  - **Alias por DeskLens**: «Ana · PC2» (nombre de la PC + alias que elige el usuario). Se usa en «anotó», «hecho por» y «asignado a».
-  - Campo **👤 asignado a** (los alias conocidos del proyecto), filtro **«Mis pendientes»**, y aviso al refrescar cuando te asignan uno.
-- [ ] **Parte 5 · Git con escritura en otra PC** (camino A): selector **«[PC2 «Pruebas» ▾]»** en ⎇ Git; commit, pull, push y merge sobre `\\PC2\…` ejecutando git en tu PC. Avisar y ofrecer `safe.directory` («dubious ownership»). Conflictos de merge, con el ⇆ comparador. Fila 🖥 Equipos en 📋 Proyecto: PC, alias, ruta, rama, estado (✔ limpio · ✎ cambios · ↓ por bajar · ○ sin conexión).
-- [ ] **Parte 6 · Emparejar DeskLens ↔ DeskLens** (camino B): DeskLens escucha también en la red local (hoy solo `127.0.0.1`, `desklens.pyw` comprueba el Host), **solo para equipos emparejados**. El emparejamiento se hace una vez con un código de 6 cifras que muestra la otra PC, y se guarda una clave por equipo. La regla del Firewall es solo para la red privada. Así las órdenes de git se ejecutan **en esa PC**, con sus credenciales; es rápido y sirve para un VPS. Una PC apagada sale gris y la orden avisa. Nunca se envían contraseñas.
-- [ ] **Probarlo con los equipos reales** y la carpeta compartida real (hasta ahora, dos equipos simulados en la copia aislada). Los equipos, con la misma versión de DeskLens.
+- Lo que sigue (pruebas con las PC reales, alias y asignados, partes 3 a 6, refresco en vivo): **`## Pendientes › ▶ Próximos pasos detallados › C`**.
 
 **Aparte**
 - [ ] **Historial de versiones de archivos por ancla** + ruta relativa (que no se pierda al mover una carpeta), con cuota por proyecto; hoy sigue el de DeskLens, por ruta.
