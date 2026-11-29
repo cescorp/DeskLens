@@ -1,6 +1,9 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · Menú de la pestaña agrupado (v1.182)
+`02-barra.js › nodeMenu`: en archivos, `ctx.medio` (antes de ⇆ Comparar) y `ctx.cierre` (al final, antes de Eliminar). `09-pestanas.js` (clic derecho de la pestaña): `nodeMenu(…, { modulo: 'pestana', medio: [🗂 Pestaña ▸ (Cambiar nombre, Duplicar a la derecha / abajo), ▣ Grupo ▸ (gTabItems sin separadores ni el icono)], cierre: [Cerrar pestaña, Cerrar las demás] })`; las virtuales (web, sin guardar) llevan solo esos dos submenús y cerrar. El explorador no cambia. Probado en la copia aislada.
+
 ## 2026-11-29 · «Agrupar pestañas» con tabla y nombre propuesto (v1.181)
 `10-editor.js › ask()`: opción `html` (bloque ya escapado bajo el cuadro de texto, `.askx`; con él `dialog#ask` pasa a 640 px, CSS en `06-editor.css`). `09-pestanas.js`: `gNew` pregunta «Agrupar pestañas» / «Nombre del grupo» / [Agrupar, Cancelar] con la tabla Pestaña · Carpeta (`crumbParts` sin el archivo) · Grupo hoy; `gSugerido(ps)`: carpeta común por debajo de la raíz del proyecto → nombre del proyecto (todas del mismo) → tipo por extensión → «Grupo N» libre. Sirve para una pestaña, las marcadas y la selección del árbol. Probado en la copia aislada (sugiere «src» con dos de `src`, Intro crea el grupo).
 

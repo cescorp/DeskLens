@@ -445,6 +445,7 @@ function relPath(path) { // al proyecto, o el nombre si es suelto
 // #menu[data-modulo] para distinguirlos), info / abrir (sustituyen a ⓘ y a Abrir), raiz (no se elimina; en la barra
 // es la carpeta de un proyecto) y fin (opciones propias del módulo, al final). En 'proyecto' no salen lo que solo vale
 // en la barra: ＋ Nuevo (escribe en el árbol de la barra), ⇅ Ordenar, Abrir como proyecto, ✎ Nombre y Quitar de DeskLens.
+// Archivos: ctx.medio (antes de ⇆ Comparar; la pestaña pone ahí 🗂 Pestaña ▸ y ▣ Grupo ▸) y ctx.cierre (al final, antes de Eliminar).
 function nodeMenu(anchor, path, isDir, git, extra = [], quitar = null, ctx = {}) {
   const modulo = ctx.modulo || 'barra', barra = modulo === 'barra';
   const abrirMenu = items => { openMenu(anchor, items); const m = document.getElementById('menu'); if (m) m.dataset.modulo = modulo; };
@@ -479,14 +480,14 @@ function nodeMenu(anchor, path, isDir, git, extra = [], quitar = null, ctx = {})
   abrirMenu([{ head: g ? `${name} · ${GIT_TXT[g]}` : name }, ...extra,
     ['📄  Abrir', ctx.abrir || (() => openTab(path, true))],
     ['↗  Abrir con', null, { sub: openWithItems(path).map(([t, fn, o]) => [t.replace(/^↗\s*/, ''), fn, o]) }],
-    ['✎  Editar', () => editPath(path)], info, '-',
+    ['✎  Editar', () => editPath(path)], info, '-', ...(ctx.medio || []),
     ['⇆  Comparar', null, { sub: [
       ['Versiones (git)…', () => compareDialog(path), g === 'sin_git' ? { disabled: true, title: 'Sin git: este archivo no está en un repositorio' } : { title: 'Ver y comparar sus commits' }],
       ['Con otro archivo…', () => comparePick(anchor, path), { title: 'Elegir otro archivo y ver sus diferencias en colores' }],
       ...(otro ? [['Con el otro lado', () => compareFiles(path, otro), { title: otro }]] : [])] }],
     ['📎  Adjuntar al chat', () => { setIA(true); dropPath(path); }, { title: 'Lo mismo que arrastrarlo al panel de IA' }],
     ['🖨  Imprimir…', () => printDialog(path), canPrint(path) ? { key: 'Ctrl+P' } : { disabled: true, title: 'Audio, vídeo y fuentes no se imprimen' }],
-    '-', copiar, mostrar, ...fin, '-', ...fuera]);
+    '-', copiar, mostrar, ...fin, '-', ...(ctx.cierre || []), ...fuera]);
 }
 // Nombre de un proyecto en DeskLens (útil con dos carpetas que se llaman igual); vacío: el de la carpeta
 async function renameProject(path) {

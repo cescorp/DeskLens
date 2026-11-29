@@ -1,6 +1,9 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.182 · 2026-11-29 · Clic derecho de la pestaña, por grupos
+- El menú de una pestaña es el del explorador, con dos grupos más: «🗂 Pestaña ▸» (cambiar nombre, duplicar) y «▣ Grupo ▸» (añadir a un grupo, quitar). «Cerrar pestaña» y «Cerrar las demás» están al final, sin abrir nada.
+
 ## v1.181 · 2026-11-29 · «Agrupar pestañas»: con la lista y un nombre propuesto
 - La ventana de crear grupo se llama «Agrupar pestañas» y su botón «Agrupar». Lista en una tabla las pestañas que entran, con su carpeta y el grupo en el que están ahora.
 - Propone un nombre: la carpeta que tienen en común, el proyecto, el tipo de archivo o «Grupo N». Intro lo acepta y, si escribes, lo cambias.

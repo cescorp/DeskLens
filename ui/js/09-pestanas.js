@@ -498,12 +498,15 @@ function renderTabs() {
     el.oncontextmenu = e => { // las opciones del archivo, con las de la pestaña arriba
       e.preventDefault();
       const ms = marcadas(); if (ms.length > 1 && ms.includes(p)) return marcaMenu({ x: e.clientX, y: e.clientY }, ms);
-      const close = [['✕  Cerrar pestaña', () => closeTab(p), { title: 'También con clic central en la pestaña' }],
-        ['✕  Cerrar las demás', async () => { for (const q of tabs.filter(q => q !== p)) await closeTab(q); }, { disabled: tabs.length < 2 }],
-        ...(isWeb(p) ? [] : [['✎  Cambiar nombre…', () => renameTab(p), { key: 'Ctrl+F2', title: isUntitled(p) ? 'Solo el nombre en DeskLens (aún no está guardado); la extensión decide los colores' : 'Renombra el archivo en el disco' }]]),
-        ...dupItems(p), '-', ...gTabItems(p)];
-      if (isVirtual(p)) return openMenu({ x: e.clientX, y: e.clientY }, [{ head: name }, ...close.slice(0, -1)]);
-      nodeMenu({ x: e.clientX, y: e.clientY }, p, false, null, close);
+      // agrupado como el del explorador: lo de la pestaña y lo del grupo en submenús ▸, cerrar al final
+      const cierre = [['✕  Cerrar pestaña', () => closeTab(p), { title: 'También con clic central en la pestaña' }],
+        ['✕  Cerrar las demás', async () => { for (const q of tabs.filter(q => q !== p)) await closeTab(q); }, { disabled: tabs.length < 2 }]];
+      const pest = [...(isWeb(p) ? [] : [['✎  Cambiar nombre…', () => renameTab(p), { key: 'Ctrl+F2', title: isUntitled(p) ? 'Solo el nombre en DeskLens (aún no está guardado); la extensión decide los colores' : 'Renombra el archivo en el disco' }]]),
+        ...dupItems(p)];
+      const medio = [['🗂  Pestaña', null, { sub: pest }],
+        ['▣  Grupo', null, { sub: gTabItems(p).filter(x => x !== '-').map(([t, fn, o]) => [t.replace(/^[▣⊟]\s*/, ''), fn, o]) }]];
+      if (isVirtual(p)) return openMenu({ x: e.clientX, y: e.clientY }, [{ head: name }, ...medio, '-', ...cierre]);
+      nodeMenu({ x: e.clientX, y: e.clientY }, p, false, null, [], null, { modulo: 'pestana', medio, cierre });
     };
     // arrastrar: sobre otra pestaña = reordenar (la raya marca dónde cae) · al chat = adjuntar
     el.draggable = true;
