@@ -86,6 +86,8 @@ function nodeEl(name, path, isDir, removable, git, it = {}) {
       const o = sortOf(path), setSort = m => { const all = sortMap(); all[path] = m; LS('desklens.orden', JSON.stringify(all)); loadSide(); };
       return openMenu(e.target, [['Nuevo archivo aquí', () => newInline('archivo', path)], ['Nueva carpeta aquí', () => newInline('carpeta', path)],
         ['✎ Nombre en DeskLens…', () => renameProject(path), { title: 'Cómo se ve este proyecto en DeskLens; la carpeta no cambia' }],
+        ...(window.orgComoProyecto ? [[window.orgDentro?.(path) ? '🗂 Ir al proyecto' : '🗂 Abrir como proyecto', () => window.orgComoProyecto(path),
+          { title: 'La carpeta entera pasa a ser un proyecto del organizador (o, si ya lo es, se abre)' }]] : []),
         ['Ejecutar pruebas', () => runTests(path, name)], ['＞ Terminal aquí', () => openTerminal(path)],
         ['Mostrar en carpeta', () => api('/api/mostrar', { ruta: path })], ['Quitar de DeskLens', remove],
         '-', { head: 'Ordenar (carpetas primero)' },

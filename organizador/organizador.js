@@ -1554,6 +1554,21 @@
   // ¿Es de alguna ficha? (sus carpetas y accesos a archivos que están en su sitio)
   const fichaDe = ruta => O.st?.fichas.find(f => vivas(f).some(c => bajo(ruta, c.ruta)));
   window.orgDentro = ruta => !!fichaDe(ruta);
+  // «🗂 Abrir como proyecto» (⋮ de un proyecto en la barra lateral): la carpeta entera pasa a ficha (parte 💻 Código, con su
+  // ancla) y se entra en ella; si ya es de una ficha, solo se entra. Sin preguntar: lo pidió el usuario con ese clic.
+  window.orgComoProyecto = async ruta => {
+    if (!on()) await abrir(); else await cargar();
+    let f = fichaDe(ruta);
+    if (!f) {
+      let r;
+      try { r = await api('/api/org/convertir', { rutas: [ruta] }); } catch (e) { return flash('⚠ ' + e.message); }
+      await cargar();
+      f = O.st?.fichas.find(x => x.id === r.fichas?.[0]?.id);
+      if (!f) return flash('⚠ No se creó el proyecto' + (r.avisos?.length ? ': ' + r.avisos.join(' · ') : ''));
+      flash(`Proyecto creado: ${f.nombre} (ancla en la carpeta; 📋 Actividad)`);
+    }
+    adminAbrir(f);
+  };
   window.orgEnProyecto = () => !!(LS(TABS_EN) && on() && O.pantalla === 'proyecto');
   // Dentro de un proyecto solo se abre lo suyo (o lo que arrastras a sus pestañas). Lo demás: se sale del proyecto sin
   // preguntar (todo queda guardado) y se abre en DeskLens normal, con el Explorador en su carpeta si es de fuera.

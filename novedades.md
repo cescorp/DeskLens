@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.172 · 2026-11-29 · 🗂 Abrir como proyecto desde la barra lateral
+- En el ⋮ (clic derecho) de un proyecto de la barra lateral, «🗂 Abrir como proyecto» convierte la carpeta entera en un proyecto del organizador y entra en él directamente.
+- Si ya es un proyecto, la opción se llama «🗂 Ir al proyecto» y solo lo abre.
+
 ## v1.171 · 2026-11-29 · 🤖 Pídele a tu IA que agregue o abra archivos en un proyecto
 - Desde Claude Code, Codex, Gemini u otra IA: «agrega informe.pdf al Material de Tienda Online y ábrelo». La IA te pregunta en qué carpeta (a, b, c…) y si copiar o mover; tú lo confirmas con un clic en DeskLens y el archivo se abre en una pestaña.
 - También puede crear un archivo nuevo en una carpeta del proyecto o abrir uno que ya esté. Si DeskLens no abre ese tipo, te lo dice; nunca escribe encima de otro archivo sin preguntarte.
