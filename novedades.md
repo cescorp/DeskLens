@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.174 · 2026-11-29 · El mismo menú en el árbol de un proyecto
+- El clic derecho en el árbol de un proyecto (🗂 Proyectos) es el mismo de la barra lateral: Abrir, Abrir con ▸, Comparar ▸, Copiar ▸, Terminal, Eliminar… Si uno cambia, cambia el otro.
+- Debajo siguen las opciones propias del proyecto (★ Hacer principal, ancla, Contenedor con nombre, Quitar del proyecto), y «Mover a» ahora es un submenú ▸.
+
 ## v1.173 · 2026-11-29 · Un solo menú (clic derecho), ordenado por grupos
 - Las carpetas de proyecto y los archivos sueltos ya no llevan ⋮ ni ✕: todo está en el clic derecho, y el nombre tiene más sitio.
 - El menú va por grupos que se despliegan al pasar el ratón (＋ Nuevo ▸, ⧉ Copiar ▸, ⇅ Ordenar ▸, ⇆ Comparar ▸, ↗ Abrir con ▸); con el teclado, → abre el grupo y ← vuelve.

@@ -1792,7 +1792,21 @@
       const ruta = n.dataset.ruta, dir = !!n.dataset.dir, raiz = n.classList.contains('raiz');
       const c = raiz ? f.partes[+n.dataset.j].carpetas[+n.dataset.k] : null;
       const remota = n.classList.contains('oremota'), panelI = document.querySelector('#pI');
-      openMenu({ x: e.clientX, y: e.clientY }, [
+      const propias = [ // lo que solo tiene sentido aquí (carpetas de la ficha): va al final del menú común
+        ...(raiz && !remota && !n.classList.contains('oacceso') && c.ancla !== f.principal ? [hacerPrincipalItem(f, c.ancla, c.nombre)] : []),
+        ...(raiz && f.partes[+n.dataset.j]?.tipo === 'entornos' ? [itemEntornos(f)] : []),
+        ...(raiz && c && !remota && !n.classList.contains('oacceso') ? [itemModoAncla(f, c)] : []),
+        ...(raiz && c?.ancla === f.principal && !f.raiz_nombre ? [itemConNombre(f)] : []),
+        ...(raiz ? [['↔  Mover a', null, { sub: menuMover(f, c.ancla, f.partes[+n.dataset.j].tipo).filter(x => x !== '-' && !x.head) }]] : []),
+        ...(raiz ? ['-', ['Quitar del proyecto…', async () => {
+          if (await ask('Quitar del proyecto', `«${c.nombre}» deja de ser parte de «${f.nombre}». No se borra nada del disco.`, ['Quitar', 'Cancelar'], { danger: true }) !== 'Quitar') return;
+          try { await api('/api/org/ficha/quitar_carpeta', { id: f.id, ancla: c.ancla }); await cargar(); } catch (x) { err(x); }
+        }, { danger: true }]] : [])];
+      // el mismo menú que el clic derecho de la barra lateral (nodeMenu, ui/js/02-barra.js): cambiar uno cambia el otro
+      if (!remota && !n.classList.contains('gris')) return nodeMenu({ x: e.clientX, y: e.clientY }, ruta, dir, null, [], null, {
+        modulo: 'proyecto', raiz, fin: propias,
+        info: () => infoMostrar(f, panelI, { tipo: dir ? 'carpeta' : 'archivo', ruta }), abrir: () => abrirArchivo(ruta, true) });
+      openMenu({ x: e.clientX, y: e.clientY }, [ // remota o que no está en este equipo: lo que se puede hacer sin la carpeta
         ['ⓘ Información', () => infoMostrar(f, panelI, remota ? { tipo: 'remota', ancla: c.ancla } : { tipo: dir ? 'carpeta' : 'archivo', ruta }), { disabled: n.classList.contains('gris') && !remota }],
         ...(remota ? [{ head: c.nombre }] : [['📂 Mostrar en el Explorador', () => api('/api/mostrar', { ruta }).catch(err), { disabled: n.classList.contains('gris') }],
         ...(dir ? [['>_ Terminal aquí', () => openTerminal(ruta), { disabled: n.classList.contains('gris') }]] : [['Abrir', () => abrirArchivo(ruta, true)]])]),

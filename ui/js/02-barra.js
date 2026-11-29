@@ -440,36 +440,44 @@ function relPath(path) { // al proyecto, o el nombre si es suelto
 }
 // Menú del clic derecho (árbol, pestañas, Git), agrupado en submenús ▸. git: estado conocido (árbol) o null si no se
 // sabe (se mira en el árbol si está a la vista); extra: opciones de la pestaña; quitar: ruta con la que está en la lista de
-// DeskLens (proyecto o suelto) → «Quitar de DeskLens»
-function nodeMenu(anchor, path, isDir, git, extra = [], quitar = null) {
+// DeskLens (proyecto o suelto) → «Quitar de DeskLens».
+// ctx: el mismo menú en otro módulo. modulo ('barra' por defecto, 'proyecto' en el árbol del organizador; queda en
+// #menu[data-modulo] para distinguirlos), info / abrir (sustituyen a ⓘ y a Abrir), raiz (no se elimina; en la barra
+// es la carpeta de un proyecto) y fin (opciones propias del módulo, al final). En 'proyecto' no salen lo que solo vale
+// en la barra: ＋ Nuevo (escribe en el árbol de la barra), ⇅ Ordenar, Abrir como proyecto, ✎ Nombre y Quitar de DeskLens.
+function nodeMenu(anchor, path, isDir, git, extra = [], quitar = null, ctx = {}) {
+  const modulo = ctx.modulo || 'barra', barra = modulo === 'barra';
+  const abrirMenu = items => { openMenu(anchor, items); const m = document.getElementById('menu'); if (m) m.dataset.modulo = modulo; };
+  const fin = ctx.fin?.length ? ['-', ...ctx.fin] : [];
   const name = path.split(/[\\/]/).pop() || path, rel = relPath(path);
   const g = git ?? document.querySelector(`aside .node[data-path="${CSS.escape(path)}"] .gd`)?.dataset.g ?? null;
-  const raiz = isDir && side.proyectos.some(p => p.ruta === path);
+  const raiz = ctx.raiz ?? (isDir && side.proyectos.some(p => p.ruta === path));
+  if (!barra) quitar = null;
   const copiar = ['⧉  Copiar', null, { sub: [['Nombre', () => copyText(name, 'Nombre copiado'), { title: name }],
     ['Ruta', () => copyText(path, 'Ruta copiada'), { title: path }],
     ['Ruta relativa', () => copyText(rel, 'Ruta relativa copiada'), { title: rel }]] }];
   const mostrar = ['📁  Mostrar en carpeta', () => api('/api/mostrar', { ruta: path }).catch(e => ask('Mostrar en carpeta', e.message, ['Entendido'])), { title: 'Abrir el explorador de archivos con ' + (isDir ? 'la carpeta' : 'el archivo') + ' marcado' }];
-  const info = ['ⓘ  Información…', () => infoDialog(path)];
+  const info = ['ⓘ  Información…', ctx.info || (() => infoDialog(path))];
   const fuera = [];
   if (quitar) fuera.push(['✕  Quitar de DeskLens', async () => await ask('Quitar de DeskLens', `¿Quitar «${name}» de DeskLens?\nNo se borra nada del disco.`, ['Quitar', 'Cancelar'], { danger: true }) === 'Quitar' && api('/api/quitar', { ruta: quitar }).then(loadSide), { danger: true, title: 'Sale de la lista de DeskLens; no se borra nada del disco' }]);
   if (!raiz) fuera.push(['🗑  Eliminar (a la papelera)', () => trashPath(path, isDir), { danger: true, title: 'Enviar a la papelera de reciclaje: se puede recuperar desde allí' }]);
   if (isDir) {
     const o = sortOf(path), proy = side.proyectos.find(p => under(path, p.ruta));
     const setSort = m => { const all = sortMap(); all[proy.ruta] = m; LS('desklens.orden', JSON.stringify(all)); loadSide(); };
-    const orden = proy ? [['⇅  Ordenar', null, { sub: [{ head: 'Carpetas primero' },
+    const orden = proy && barra ? [['⇅  Ordenar', null, { sub: [{ head: 'Carpetas primero' },
       sortRow('Alfabético', 'alfa', o, setSort, 'asc', [['asc', '↑', 'Ascendente: de la A a la Z'], ['desc', '↓', 'Descendente: de la Z a la A']]),
       sortRow('Fecha modificación', 'fecha', o, setSort, 'desc', [['asc', '↑', 'Ascendente: lo más antiguo primero'], ['desc', '↓', 'Descendente: lo más reciente primero']])] }]] : [];
-    const comoProy = raiz && window.orgComoProyecto ? [[window.orgDentro?.(path) ? '🗂  Ir al proyecto' : '🗂  Abrir como proyecto', () => window.orgComoProyecto(path),
+    const comoProy = barra && raiz && window.orgComoProyecto ? [[window.orgDentro?.(path) ? '🗂  Ir al proyecto' : '🗂  Abrir como proyecto', () => window.orgComoProyecto(path),
       { title: 'La carpeta entera pasa a ser un proyecto del organizador (o, si ya lo es, se abre)' }]] : [];
-    return openMenu(anchor, [{ head: name }, ...comoProy, info, '-',
-      ['＋  Nuevo', null, { sub: [['Archivo aquí', () => newInline('archivo', path)], ['Carpeta aquí', () => newInline('carpeta', path)]] }],
+    return abrirMenu([{ head: name }, ...comoProy, info, '-',
+      ...(barra ? [['＋  Nuevo', null, { sub: [['Archivo aquí', () => newInline('archivo', path)], ['Carpeta aquí', () => newInline('carpeta', path)]] }]] : []),
       copiar, ...orden, '-', mostrar, ['＞  Terminal aquí', () => openTerminal(path)],
-      ...(raiz ? [['✎  Nombre en DeskLens…', () => renameProject(path), { title: 'Cómo se ve este proyecto en DeskLens; la carpeta no cambia' }]] : []),
-      ...(fuera.length ? ['-', ...fuera] : [])]);
+      ...(barra && raiz ? [['✎  Nombre en DeskLens…', () => renameProject(path), { title: 'Cómo se ve este proyecto en DeskLens; la carpeta no cambia' }]] : []),
+      ...fin, ...(fuera.length ? ['-', ...fuera] : [])]);
   }
   const otro = otherPath() && otherPath() !== path ? otherPath() : null;
-  openMenu(anchor, [{ head: g ? `${name} · ${GIT_TXT[g]}` : name }, ...extra,
-    ['📄  Abrir', () => openTab(path, true)],
+  abrirMenu([{ head: g ? `${name} · ${GIT_TXT[g]}` : name }, ...extra,
+    ['📄  Abrir', ctx.abrir || (() => openTab(path, true))],
     ['↗  Abrir con', null, { sub: openWithItems(path).map(([t, fn, o]) => [t.replace(/^↗\s*/, ''), fn, o]) }],
     ['✎  Editar', () => editPath(path)], info, '-',
     ['⇆  Comparar', null, { sub: [
@@ -478,7 +486,7 @@ function nodeMenu(anchor, path, isDir, git, extra = [], quitar = null) {
       ...(otro ? [['Con el otro lado', () => compareFiles(path, otro), { title: otro }]] : [])] }],
     ['📎  Adjuntar al chat', () => { setIA(true); dropPath(path); }, { title: 'Lo mismo que arrastrarlo al panel de IA' }],
     ['🖨  Imprimir…', () => printDialog(path), canPrint(path) ? { key: 'Ctrl+P' } : { disabled: true, title: 'Audio, vídeo y fuentes no se imprimen' }],
-    '-', copiar, mostrar, '-', ...fuera]);
+    '-', copiar, mostrar, ...fin, '-', ...fuera]);
 }
 // Nombre de un proyecto en DeskLens (útil con dos carpetas que se llaman igual); vacío: el de la carpeta
 async function renameProject(path) {
