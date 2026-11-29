@@ -1,6 +1,11 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.185 · 2026-11-29 · Flujo y Red: una carpeta que sale dos veces ya no se confunde
+- Si una carpeta está en el proyecto dos veces (suelta en una parte y también dentro de otra carpeta, como «2do Grado - Ecuador» en Material y dentro de Curriculos), el doble clic abre la que pulsas, no la otra.
+- Las dos se pueden tener desplegadas a la vez; plegar una no pliega la otra, y al volver al proyecto cada una se abre en su sitio.
+- En el 🗂 Explorador del panel y en el camino de arriba (Curriculos › 2do Grado), un clic lleva a esa misma.
+
 ## v1.184 · 2026-11-29 · Lectura donde la dejaste y menos grupos de pestañas
 - Markdown, Word, tablas y notebooks recuerdan hasta dónde bajaste, aunque cierres la pestaña o DeskLens.
 - El grupo de color de un proyecto solo aparece cuando tienes 3 o más pestañas suyas abiertas; con una o dos van sueltas.

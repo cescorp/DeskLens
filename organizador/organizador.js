@@ -1533,6 +1533,7 @@
       vista: v.vista || 'contenedor', cmp: v.cmp || { v: '', modo: 'encima', solo: false }, cam: v.cam || {}, subpos: v.subpos || {}, mini: v.mini ?? true, notaAbierta: v.notaAbierta || '', notas: [],
       reabrir: true, // su último archivo se abre al entrar (una vez)
       info: { abierto: false, sel: null, ancho: 380, pest: 'info', ...(v.info || {}) }, exp: { flujo: [], red: [], ...(v.exp || {}) },
+      expId: { flujo: {}, red: {}, ...(v.expId || {}) }, // id del nodo abierto → su ruta (la misma carpeta puede salir en dos sitios)
       filtro: { q: '', ocultos: [], abierto: true, ...(v.filtro || {}) } }; // ⓘ panel y carpetas desplegadas en Flujo/Red
     api('/api/org/notas?id=' + encodeURIComponent(f.id)).then(r => { if (O.adm?.id !== f.id) return; O.adm.notas = r.notas; if (r.notas.length && O.pantalla === 'proyecto') admin(); }).catch(() => {});
     O.tabsListo = entrarTabs(f.id);
@@ -1682,7 +1683,7 @@
   }
   const guardarVista = () => O.adm && LS('desklens.org.vista.' + O.adm.id, JSON.stringify({ tab: O.adm.tab, q: O.adm.q, arbolW: O.adm.arbolW,
     scroll: O.adm.scroll, ultimo: O.adm.ultimo, abiertas: [...O.adm.abiertas], vista: O.adm.vista, cmp: O.adm.cmp, cam: O.adm.cam, mini: O.adm.mini,
-    notaAbierta: O.adm.notaAbierta, info: O.adm.info, exp: O.adm.exp, filtro: O.adm.filtro, secc: O.adm.secc, sinArbol: O.adm.sinArbol, subpos: O.adm.subpos }));
+    notaAbierta: O.adm.notaAbierta, info: O.adm.info, exp: O.adm.exp, filtro: O.adm.filtro, secc: O.adm.secc, sinArbol: O.adm.sinArbol, subpos: O.adm.subpos, expId: O.adm.expId }));
   const guardarAbiertas = guardarVista;
   // ▯ de las pestañas (y Ctrl+B) dentro de un proyecto, en el Contenedor: oculta o muestra el árbol del proyecto en vez de
   // la barra lateral de DeskLens (que aquí no se ve). Se recuerda por proyecto.
@@ -2391,7 +2392,7 @@
     const modoC = v => { conectar = v; origen = null; cy.nodes().removeClass('origen'); B.querySelector('#pC').classList.toggle('primary', v); const s = B.querySelector('#pS'); s.hidden = !v; s.textContent = v ? '⟶ Clic en el primero y luego en el segundo (Esc: cancelar)' : ''; };
     B.querySelector('#pC').onclick = () => modoC(!conectar);
     B.querySelector('#pP').onclick = () => { // plegar todo lo desplegado en esta vista
-      cy.remove('.sub, .mas'); cy.nodes('.abierta').removeClass('abierta'); O.adm.exp[vista] = []; guardarVista();
+      cy.remove('.sub, .mas'); cy.nodes('.abierta').removeClass('abierta'); O.adm.exp[vista] = []; (O.adm.expId ||= {})[vista] = {}; guardarVista();
     };
     B.querySelector('#pK').onclick = () => nuevaCaja(f, cy, { x: cy.width() / 2, y: cy.height() / 2 });
     cy.on('tap', 'node', async e => {
@@ -2427,7 +2428,7 @@
       if (!r || !viva || n.data('estado') === 'remota') return;
       if (!esDirNodo(n)) return abrirEnContenedor(r); // archivo: a una pestaña del proyecto (lo mismo que su menú)
       if (cy.scratch('foco') === r && esDirNodo(n) && n.hasClass('abierta')) { desplegar(f, cy, n); quitarFoco(cy); } // otra vez en el foco: se pliega
-      else enfocar(f, cy, r);
+      else enfocar(f, cy, r, { nodo: n }); // ese nodo: la misma carpeta puede salir dos veces (p. ej. dentro de otra parte)
     });
     cy.on('cxttap', 'node, edge', e => menuElemento(f, cy, e.target, e.originalEvent));
     cy.on('cxttap', e => { if (e.target === cy) openMenu({ x: e.originalEvent?.clientX ?? 200, y: e.originalEvent?.clientY ?? 200 }, [{ head: f.nombre }, ['＋ Añadir carpetas…', () => nuevoProyecto(f)], '-', itemConNombre(f)]); });
@@ -2634,9 +2635,10 @@
   const aMano = (f, vk) => Object.keys(O.adm.subpos?.[vk] || {}).length > 0 || Object.keys(f.posiciones?.[vk] || {}).length > 0;
   async function desplegar(f, cy, n, restaurar = false) {
     if (!n?.length && !n?.id) return;
-    const ruta = n.data('ruta'), vista = O.adm.vista, exp = O.adm.exp[vista] ||= [];
+    const ruta = n.data('ruta'), vista = O.adm.vista, exp = O.adm.exp[vista] ||= [], expId = (O.adm.expId ||= {})[vista] ||= {};
     const vkM = f.raiz_nombre ? vista + ':nombre' : vista, quieto = aMano(f, vkM);
-    const ya = cy.nodes().filter(x => x.data('desde') && bajo(x.data('desde'), ruta));
+    // lo desplegado DESDE ESTE nodo (por sus aristas, no por la ruta: la misma carpeta puede estar abierta en otro sitio)
+    const ya = cy.collection(); for (const pila = [n]; pila.length;) pila.pop().outgoers('edge.sub').targets().forEach(t => { ya.merge(t); pila.push(t); });
     const todos = cy.scratch('todos') || cy.scratch('todos', {}).scratch('todos'); // ruta → lo que tiene (para contar por tipo)
     if (ya.length) { // abierta: se pliega (con lo de dentro)
       if (restaurar) return;
@@ -2645,7 +2647,9 @@
       else if (vista !== 'flujo') ladosRed(cy);
       for (const r of Object.keys(todos)) if (bajo(r, ruta)) delete todos[r];
       cy.scratch('pintarFiltro')?.();
-      O.adm.exp[vista] = exp.filter(r => !bajo(r, ruta)); return guardarVista();
+      [n, ...ya.toArray()].forEach(x => delete expId[x.id()]);
+      const sigue = new Set(Object.values(expId)); // abiertas en otro sitio: siguen en la lista
+      O.adm.exp[vista] = exp.filter(r => !bajo(r, ruta) || sigue.has(r)); return guardarVista();
     }
     let items = cy.scratch('cacheDir')?.[ruta];
     if (!items) try { items = (await api('/api/dir?ruta=' + encodeURIComponent(ruta))).filter(i => i.nombre !== '.desklens-ancla'); }
@@ -2655,8 +2659,13 @@
     const abiertaBajo = r => (O.adm.exp[vista] || []).some(x => bajo(x, r)); // una carpeta abierta (o con algo abierto dentro) no se esconde: el filtro llega a lo de dentro
     const vis = items.filter(i => pasaFiltro(i.nombre, i.dir) || (i.dir && abiertaBajo(i.ruta))); // con filtro, el límite de 12 va después de filtrar
     const ver = vis.slice(0, SUB_MAX), resto = vis.length - ver.length, tipo = n.data('tipo');
-    const nuevos = ver.map(i => ({ id: 's:' + i.ruta, label: i.nombre, ruta: i.ruta, dir: !!i.dir, cls: i.dir ? 'sub subdir' : 'sub subarch', clase: 'sub', ico: i.dir ? 'carpeta' : 'documentos' }));
-    if (resto > 0 || !vis.length) nuevos.push({ id: 'mas:' + ruta, label: vis.length ? `… ${resto} más` : items.length ? '(nada con el filtro)' : '(vacía)', ruta, cls: 'mas', clase: 'mas' });
+    // id «s:<ruta>», salvo que esta rama no sea la de la carpeta del proyecto más honda que la contiene (la misma carpeta
+    // está también suelta en otra parte): entonces «@» + el nodo del proyecto del que cuelga. Así no chocan los dos ni
+    // cambia nada cuando no hay repetidas (las posiciones guardadas siguen valiendo)
+    const ancla = anclaDe(n), deAncla = String(ancla.data('ruta') || '').toLowerCase();
+    const idDe = (pre, r) => pre + r + ((raizDe(f, r)?.ruta || '').toLowerCase() === deAncla ? '' : '@' + ancla.id());
+    const nuevos = ver.map(i => ({ id: idDe('s:', i.ruta), label: i.nombre, ruta: i.ruta, dir: !!i.dir, cls: i.dir ? 'sub subdir' : 'sub subarch', clase: 'sub', ico: i.dir ? 'carpeta' : 'documentos' }));
+    if (resto > 0 || !vis.length) nuevos.push({ id: idDe('mas:', ruta), label: vis.length ? `… ${resto} más` : items.length ? '(nada con el filtro)' : '(vacía)', ruta, cls: 'mas', clase: 'mas' });
     const p0 = n.position(), c = cy.getElementById('p').position(), k = nuevos.length, flujo = vista === 'flujo';
     // la principal despliega hacia arriba (abajo están sus partes y a la derecha sus etapas); lo de dentro sigue hacia el mismo lado
     const fuente = n.incomers('edge.sub').sources()[0], raiz = n.id() === 'p';
@@ -2673,7 +2682,7 @@
     n.addClass('abierta');
     if (!flujo) ladosRed(cy);
     if (!cy.scratch('lote')) { // en lote: se ordena una vez al final
-      const vk = f.raiz_nombre ? vista + ':nombre' : vista, sp = O.adm.subpos?.[vk] || {}, nuevosN = cy.nodes().filter(x => x.data('desde') === ruta);
+      const vk = f.raiz_nombre ? vista + ':nombre' : vista, sp = O.adm.subpos?.[vk] || {}, nuevosN = n.outgoers('edge.sub').targets();
       const conSitio = nuevosN.some(x => sp[x.id()]); // ya los colocaste antes: sin animar, para dejarlos donde estaban
       if (!quieto) ordenarRama(cy, n, flujo, !restaurar && !conSitio); // colocado a mano: lo nuevo se queda en su abanico, junto a su carpeta
       if (conSitio) subPosiciones(cy, vk, nuevosN);
@@ -2683,7 +2692,8 @@
       }
       cy.scratch('pintarFiltro')?.();
     }
-    if (!restaurar && !exp.includes(ruta)) { exp.push(ruta); guardarVista(); }
+    expId[n.id()] = ruta; // también al restaurar: lo que venía solo por ruta queda ya con su nodo
+    if (!restaurar) { if (!exp.includes(ruta)) exp.push(ruta); guardarVista(); }
   }
   // lo desplegado vuelve a donde lo dejaste a mano (O.adm.subpos[vista], por id «s:<ruta>» / «mas:<ruta>»); lo que no
   // tiene sitio guardado se queda donde lo puso el orden automático
@@ -2697,7 +2707,16 @@
     if (!rutas.length) return;
     cy.scratch('lote', true);
     try {
+      // primero los nodos que se recuerdan abiertos (por id: la misma carpeta puede salir en dos sitios), de arriba abajo;
+      // lo que solo está por ruta (guardado antes de esto) se abre en el primer nodo con esa ruta
+      const ids = O.adm.expId?.[O.adm.vista] || {}, pedidas = new Set(rutas), hechas = new Set();
+      for (const [id, r] of Object.entries(ids).sort((a, b) => a[1].length - b[1].length)) {
+        if (!pedidas.has(r)) continue;
+        const n = cy.getElementById(id);
+        if (n.length && n.data('ruta') === r) { await desplegar(f, cy, n, true); hechas.add(r); }
+      }
       for (const r of rutas) {
+        if (hechas.has(r)) continue;
         const n = cy.nodes().filter(x => x.data('ruta') === r && x.data('clase') !== 'mas' && (x.data('clase') === 'carpeta' || x.data('clase') === 'proyecto' || x.data('dir')))[0];
         if (n) await desplegar(f, cy, n, true);
       }
@@ -2795,8 +2814,19 @@
   // archivo; su camino y su contenido quedan en color y lo demás opaco; las carpetas hermanas se pliegan. Arriba, el camino.
   // Clic en el fondo o Esc: se pierde el foco (lo desplegado se queda). El panel derecho, en 🗂 Explorador, lo sigue.
   const nodoDeRuta = (cy, r, sub) => cy.nodes().filter(x => x.data('ruta') === r && (sub ? !!x.data('desde') : !x.data('desde')) && x.data('clase') !== 'mas')[0];
-  async function enfocar(f, cy, ruta, { panel = true } = {}) {
-    const raiz = raizDe(f, ruta); if (!raiz || cy.destroyed()) return;
+  // nodo: el que se pulsó. Sin él se busca por la ruta desde la carpeta del proyecto más honda que la contiene, y si esa
+  // carpeta está también dentro de otra parte (homeshape: «2do Grado» en Material y dentro de Curriculos, en Documentos)
+  // el foco se iría al otro nodo
+  // raiz: la ruta de la carpeta del proyecto desde la que se baja (el 🗂 Explorador la sabe por su fila)
+  async function enfocar(f, cy, ruta, { panel = true, nodo = null, raiz: desde = '' } = {}) {
+    if (nodo && !nodo.removed() && !cy.destroyed()) {
+      if (esDirNodo(nodo) && !nodo.hasClass('abierta')) await desplegar(f, cy, nodo);
+      for (const n of cy.nodes('.abierta').toArray()) if (n !== nodo && n.data('desde') && !bajo(ruta, n.data('ruta'))) await desplegar(f, cy, n); // hermanas: se pliegan
+      marcarFoco(f, cy, nodo);
+      if (panel) explorarEnPanel(f, document.querySelector('#pI'), ruta);
+      return;
+    }
+    const raiz = desde && bajo(ruta, desde) ? { ruta: desde } : raizDe(f, ruta); if (!raiz || cy.destroyed()) return;
     let obj = nodoDeRuta(cy, raiz.ruta) || nodoDeRuta(cy, raiz.ruta, true);
     if (!obj) return;
     const s = raiz.ruta.includes('\\') ? '\\' : '/', tramos = ruta.slice(raiz.ruta.length).split(/[\\/]/).filter(Boolean);
@@ -2804,7 +2834,9 @@
     for (const t of tramos) { // abre cada carpeta del camino y baja
       if (!obj.hasClass('abierta') && esDirNodo(obj)) await desplegar(f, cy, obj);
       acc += s + t;
-      const sig = nodoDeRuta(cy, acc, true); if (!sig) break; // fuera de los 12 (o filtrado): se queda en la de arriba
+      // la hija de ESTE nodo (si la misma carpeta está desplegada en dos sitios, no la del otro)
+      const sig = obj.outgoers('edge.sub').targets().filter(x => x.data('ruta') === acc)[0] || nodoDeRuta(cy, acc, true);
+      if (!sig) break; // fuera de los 12 (o filtrado): se queda en la de arriba
       obj = sig;
     }
     if (obj.data('ruta') === ruta && esDirNodo(obj) && !obj.hasClass('abierta')) await desplegar(f, cy, obj);
@@ -2831,8 +2863,8 @@
     if (!c) { c = Object.assign(document.createElement('div'), { className: 'ofoco' }); cont.append(c); aislar(c); }
     const tramos = camino.reverse();
     c.innerHTML = tramos.map((x, i) => i === tramos.length - 1 ? `<b>${esc(x.data('nombre') || x.data('label'))}</b>`
-      : `<a data-r="${esc(x.data('ruta') || '')}">${esc(x.data('nombre') || x.data('label'))}</a> › `).join('') + '<button class="ic" title="Quitar el foco (Esc o clic en el fondo)">✕</button>';
-    c.querySelectorAll('a').forEach(a => a.onclick = () => a.dataset.r ? enfocar(f, cy, a.dataset.r) : quitarFoco(cy));
+      : `<a data-r="${esc(x.data('ruta') || '')}" data-i="${i}">${esc(x.data('nombre') || x.data('label'))}</a> › `).join('') + '<button class="ic" title="Quitar el foco (Esc o clic en el fondo)">✕</button>';
+    c.querySelectorAll('a').forEach(a => a.onclick = () => a.dataset.r ? enfocar(f, cy, a.dataset.r, { nodo: tramos[+a.dataset.i] }) : quitarFoco(cy));
     c.querySelector('button').onclick = () => quitarFoco(cy);
   }
   // lo que flota sobre la pizarra (filtro, camino): sus clics no llegan al dibujo (si no, cuentan como «clic en el fondo»)
@@ -2963,7 +2995,10 @@
       if (!n) return quitarFoco(cy); // un sitio vacío: fuera el foco
       if (n.classList.contains('oparten') || n.classList.contains('gris') || !n.dataset.ruta) return;
       if (e.target.closest('.otw') && n.dataset.dir) return abrirCarpeta(n, T); // ▸/▾: solo abre o cierra
-      enfocar(f, cy, n.dataset.ruta, { panel: false }).then(() => marcarExplorador(f, T, n.dataset.ruta));
+      // la carpeta del proyecto de la que cuelga esta fila: con una carpeta repetida (dentro de otra parte y suelta) la ruta sola no basta
+      let raiz = '';
+      for (let o = n.closest('.orama'); o && T.contains(o); o = o.parentElement?.closest('.orama')) { const r = o.querySelector(':scope > .onodo.raiz'); if (r?.dataset.ruta) { raiz = r.dataset.ruta; break; } }
+      enfocar(f, cy, n.dataset.ruta, { panel: false, raiz }).then(() => marcarExplorador(f, T, n.dataset.ruta));
     };
     T.ondblclick = e => { const n = e.target.closest('.onodo'); if (n && !n.dataset.dir && n.dataset.ruta && !n.classList.contains('oparten')) abrirEnContenedor(n.dataset.ruta); };
     await listo;
