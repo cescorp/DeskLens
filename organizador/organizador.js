@@ -79,7 +79,7 @@
   // tomaba el clic como «otro clic en la vista que ya se ve» y se ocultaba)
   $('#ribbon').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b === btn || !b.dataset.v || !on()) return;
     e.stopImmediatePropagation(); e.preventDefault(); cerrar(); sideView(b.dataset.v, true); }, true);
-  KEYS.push(['Proyectos', [['Ctrl+Shift+O', 'Abrir o cerrar el tablero de proyectos'], ['Ctrl+B (en un proyecto, Contenedor)', 'Ocultar o mostrar el árbol del proyecto (también ▯ de las pestañas)'], ['Ctrl+J (en un proyecto, Contenedor)', 'Ocultar o mostrar ⓘ Información: el archivo que ves, sus commits y ⇆ Comparar (también ▯ derecho)'],['Ctrl+N (en el tablero)', '＋ Nuevo proyecto'],
+  KEYS.push(['Proyectos', [['Ctrl+Shift+O', 'Abrir o cerrar el tablero de proyectos'], ['Ctrl+B (en un proyecto, Contenedor)', 'Ocultar o mostrar el árbol del proyecto (también ▯ de las pestañas)'], ['Ctrl+J (en un proyecto, Contenedor)', 'Ocultar o mostrar ⓘ Información: el archivo que ves, sus commits y ⇆ Comparar (también ▯ derecho)'],['Ctrl+N (en el tablero)', '＋ Nuevo proyecto'], ['Ctrl + arrastrar un nodo (Flujo, Red)', 'Mover el nodo con todo lo que cuelga de él'],
     ['Enter (en la ruta de ＋ Nuevo proyecto)', 'Añadir la ruta escrita o pegada'], ['Ctrl+O (en ＋ Nuevo proyecto)', '📁 Examinar'],
     ['Supr (en la lista de ＋ Nuevo proyecto)', 'Quitar la fila elegida'], ['Ctrl+Enter (en ＋ Nuevo proyecto)', 'Crear y abrir (o Añadir al proyecto)'],
     ['Ctrl+Enter (en ☑ Pendientes)', 'Añadir el pendiente escrito, o guardar el que cambias'], ['Espacio · Enter · Supr (en un pendiente)', 'Hecho / pendiente · cambiar el texto · borrar'],
@@ -2480,6 +2480,24 @@
     new ResizeObserver(() => cy.resize()).observe(cont); // panel de notas abierto, ventana más ancha…: el dibujo se ajusta
     cont.addEventListener('contextmenu', e => e.preventDefault());
     if (conPos && conPos < nNodos) for (const e of els) if (mueble(e) && pos[e.data.id]) cy.getElementById(e.data.id).position(pos[e.data.id]);
+    if (!soloLectura) { // Ctrl + arrastrar un nodo: va con todo lo que cuelga de él (aristas «contiene» y lo desplegado), sin cambiar sus distancias
+      let ctrl = false, rama = null;
+      cont.addEventListener('pointerdown', e => { ctrl = e.ctrlKey; }, true);
+      cy.on('grab', 'node', e => {
+        rama = null; if (!ctrl) return;
+        const n = e.target, vistos = new Set([n.id()]), cola = [n], hijos = [];
+        while (cola.length) for (const a of cola.shift().outgoers('edge.jer, edge.sub')) {
+          const t = a.target(); if (vistos.has(t.id()) || t.hasClass('fantasma')) continue;
+          vistos.add(t.id()); hijos.push(t); cola.push(t);
+        }
+        const o = n.position(); rama = { o: { ...o }, hijos: hijos.map(h => [h, { x: h.position('x') - o.x, y: h.position('y') - o.y }]) };
+      });
+      cy.on('drag', 'node', e => {
+        if (!rama) return; const p = e.target.position();
+        cy.batch(() => { for (const [h, d] of rama.hijos) if (!h.grabbed()) h.position({ x: p.x + d.x, y: p.y + d.y }); });
+      });
+      cy.on('free', 'node', () => { if (rama && !flujo) for (const [h] of rama.hijos) ladosRed(cy, h); rama = null; });
+    }
     if (!flujo) { // Red: cada etiqueta hacia fuera del centro (también tras mover un nodo a mano)
       ladosRed(cy);
       cy.on('free', 'node', e => ladosRed(cy, e.target.id() === 'p' ? null : e.target));

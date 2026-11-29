@@ -1,6 +1,9 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · Organizador: Ctrl + arrastrar mueve la rama entera
+`organizador.js › dibujar`: con Ctrl al pulsar (`pointerdown` en captura sobre el contenedor), el `grab` de un nodo recoge por anchura sus descendientes por aristas `edge.jer`/`edge.sub` (sin fantasmas) y su desplazamiento respecto a él; `drag` los recoloca en `cy.batch`; `free` recalcula `ladosRed` en Red. Vale para Flujo y Red (no en solo lectura: comparador). Se guarda con el `dragfree` de siempre (todas las posiciones de la vista); lo desplegado (`.sub`) no se guarda y se recoloca junto a su carpeta al abrir. Atajo en `KEYS`. Probado en la copia aislada con eventos simulados (con y sin Ctrl); falta con el ratón en la ventana real. Contenedor es una lista de archivos, no un dibujo: ahí no aplica.
+
 ## 2026-11-24 · ＋ Añadir carpetas: arrastrar y soltar en «Así queda»
 `organizador.js › nuevoProyecto`: en el Árbol, una fila del explorador se suelta sobre una parte (Material, Otro…) y entra con ese tipo; si estaba marcada, van todas las marcadas. Las filas nuevas del Árbol se arrastran a otra parte (cambia su tipo) o al explorador (se quitan de la lista). Mientras se arrastra salen las partes que faltan («suelta aquí»). Entornos fuera (pide etapa); lo que ya estaba en el proyecto no se mueve aquí. El `drop` corta la propagación para que no salga el aviso general «Soltar aquí no hace nada». Probado en la copia aislada con eventos simulados; falta con el ratón en la ventana real (reiniciar DeskLens).
 

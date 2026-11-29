@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.169 · 2026-11-29 · Ctrl + arrastrar: mover una rama entera del dibujo
+- En Flujo y Red, arrastrar un nodo con Ctrl pulsado lo mueve junto con todo lo que cuelga de él (carpetas y lo desplegado), sin descolocarlo. Sin Ctrl se mueve solo ese nodo, como antes.
+- La nueva colocación se recuerda al volver al proyecto.
+
 ## v1.168 · 2026-11-29 · ＋ Añadir carpetas arrastrando en «Así queda»
 - Al crear un proyecto puedes arrastrar carpetas del explorador a una parte (Material, Otro…) y entran con ese tipo; si hay varias marcadas, van todas.
 - Las carpetas recién añadidas se arrastran a otra parte para cambiar su tipo, o de vuelta al explorador para quitarlas.
