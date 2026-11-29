@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.180 · 2026-11-29 · Marcar varias pestañas y agruparlas de una vez
+- Ctrl + clic marca pestañas sueltas y Mayús + clic marca un tramo, sin abrirlas. Clic derecho sobre una marcada: agrupar en un grupo nuevo, añadir a un grupo que ya existe, quitar de su grupo o cerrarlas todas.
+- Arrastrar una marcada lleva todas juntas, a otro sitio de la barra o a la etiqueta de un grupo. Esc o un clic normal las desmarca. Vale igual dentro de un proyecto.
+
 ## v1.179 · 2026-11-29 · Arrastrar carpetas entre las partes del proyecto
 - En el árbol del proyecto, arrastra una carpeta de Material a Documentos, Código u otra parte y cambia de parte. En el disco no se mueve nada.
 - Las etapas de Entornos se reordenan arrastrándolas entre ellas; cada una conserva su etiqueta (Pruebas, Calidad…).

@@ -79,6 +79,7 @@ body.split .pane:not(.on) #view{opacity:.92}
 .tab:hover{background:var(--hover)}
 .tab span{overflow:hidden;text-overflow:ellipsis}
 .tab.pre span{font-style:italic}
+.tab.marc,.tab.marc.on{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 0 0 0 1px var(--accent)} /* marcada (Ctrl+clic / Mayús+clic) */
 .tab.on{background:var(--paper);color:var(--ink);box-shadow:0 0 0 1px var(--line);clip-path:inset(-1px -1px 0 -1px)}
 .tab b{font-weight:400;opacity:.45;font-size:12px}.tab b:hover{opacity:1}
 .tab input.tabren{width:150px;font:inherit;font-size:13px;padding:0 4px;border:1px solid var(--navy);border-radius:3px;background:var(--paper);color:var(--ink)}

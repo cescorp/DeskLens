@@ -426,7 +426,7 @@ async function winDialog() {
 // Teclas: «+» une las de una combinación y « / » separa alternativas (para el + del teclado, «＋»).
 const KEYS = [
   ['General', [['Ctrl+N', 'Archivo nuevo («nuevo 1» sin guardar)'], ['Ctrl+S', 'Guardar'], ['Ctrl+W', 'Cerrar la pestaña'],
-    ['Ctrl+Tab / Ctrl+Shift+Tab', 'Pestaña siguiente / anterior (salta los grupos plegados)'], ['Ctrl+F2', 'Cambiar el nombre de la pestaña'],
+    ['Ctrl+Tab / Ctrl+Shift+Tab', 'Pestaña siguiente / anterior (salta los grupos plegados)'], ['Ctrl+F2', 'Cambiar el nombre de la pestaña'], ['Ctrl+clic / Mayús+clic en pestañas', 'Marcar varias (o un tramo) para agruparlas, cerrarlas o arrastrarlas juntas; Esc desmarca'],
     ['Doble clic en el título de una pestaña', 'Fijarla; si el archivo es de fuera, además lo ancla en 📌 Sueltos'],
     ['Alt+← / Alt+→', 'Archivo anterior / siguiente de los que viste'], ['Ctrl+\\', 'Dividir en dos lados o juntar'],
     ['Ctrl+B', 'Mostrar u ocultar la barra lateral'], ['Ctrl+J / Ctrl+Alt+B', 'Mostrar u ocultar el panel de IA'],

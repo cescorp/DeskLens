@@ -398,16 +398,46 @@ function groupChip(id, gi, T) {
   c.ondrop = e => {
     if (!dragTab && !dragGroup) return;
     e.preventDefault(); e.stopPropagation(); c.classList.remove('dl');
-    const first = tabs.find(p => groupOf(p) === id), moving = dragGroup ? tabs.filter(q => groupOf(q) === dragGroup) : [dragTab];
-    if (dragTab) tg[dragTab] = id; // pestaña: entra en el grupo, al principio
+    const first = tabs.find(p => groupOf(p) === id), moving = dragGroup ? tabs.filter(q => groupOf(q) === dragGroup) : dragVarias || [dragTab];
+    if (dragTab) moving.forEach(q => tg[q] = id); // pestaña (o las marcadas): entran en el grupo, al principio
+    if (dragVarias) tMarca.clear();
     for (const q of moving) tabs.splice(tabs.indexOf(q), 1);
     tabs.splice(tabs.indexOf(first), 0, ...moving); // grupo: se pone delante de este
-    dragTab = dragGroup = null; persist(); renderTabs();
+    dragTab = dragGroup = dragVarias = null; persist(); renderTabs();
   };
   return c;
 }
 
-let dragTab = null, dragGroup = null; // pestaña o grupo (su etiqueta) que se está arrastrando
+let dragTab = null, dragGroup = null, dragVarias = null; // pestaña o grupo (su etiqueta) que se está arrastrando
+// Pestañas marcadas (Ctrl+clic, Mayús+clic) del lado activo: se agrupan, cierran o arrastran juntas. Al cambiar de lado
+// se vacía (cada lado tiene la suya); marcadas() solo da las que siguen abiertas, en el orden de la barra.
+let tMarca = new Set(), tMarcaLado = -1, tMarcaAncla = null;
+const marcadas = () => (tMarcaLado === active ? tabs.filter(p => tMarca.has(p)) : []);
+function marcarTab(p, tramo) {
+  if (tMarcaLado !== active) { tMarca = new Set(); tMarcaLado = active; }
+  if (tramo) { // del ancla (o la activa) hasta esta, sin las de grupos plegados
+    const vis = tabs.filter(q => q === cur || !gFolded(q)), a = vis.indexOf(tMarcaAncla && vis.includes(tMarcaAncla) ? tMarcaAncla : cur), b = vis.indexOf(p);
+    tMarca = new Set(vis.slice(Math.min(a, b), Math.max(a, b) + 1));
+  } else {
+    if (!tMarca.size && cur && cur !== p) tMarca.add(cur); // la primera Ctrl+clic suma también la que estás viendo
+    tMarca.has(p) ? tMarca.delete(p) : tMarca.add(p); tMarcaAncla = p;
+  }
+  renderTabs();
+}
+const desmarcarTabs = () => { if (!tMarca.size) return false; tMarca.clear(); tMarcaAncla = null; renderTabs(); return true; };
+function marcaMenu(xy, ps) { // clic derecho sobre una marcada: lo de la selección
+  const n = ps.length, others = [...new Set(tabs.map(groupOf))].filter(Boolean);
+  const meter = g => { ps.forEach(q => tg[q] = g); desmarcarTabs(); persist(); renderTabs(); };
+  openMenu(xy, [{ head: `${n} pestañas marcadas` },
+    ['▣  Agrupar en un grupo nuevo…', async () => { await gNew(...ps); desmarcarTabs(); }, { title: 'Un grupo con nombre y color con todas las marcadas' }],
+    ...others.map(g => [`▣  Añadir a «${gInfo(g).nombre}»`, () => meter(g)]),
+    ...(ps.some(groupOf) ? [['⊟  Quitar de su grupo', () => meter(''), { title: 'Se quedan abiertas, sin grupo' }]] : []),
+    '-',
+    ['✕  Cerrar las ' + n + ' pestañas', async () => { desmarcarTabs(); for (const q of ps) await closeTab(q); }, { danger: true, title: 'Si alguna tiene cambios sin guardar, se pregunta' }]]);
+}
+addEventListener('keydown', e => { // Esc: fuera la selección de pestañas (si no hay un menú o una ventana que lo use antes)
+  if (e.key === 'Escape' && tMarca.size && !modalOpen() && !document.getElementById('menu')) desmarcarTabs();
+});
 // Ctrl+W cierra la pestaña activa · Ctrl+Tab / Ctrl+Shift+Tab: la siguiente / anterior en el orden de la barra
 // (sin las de grupos plegados)
 addEventListener('keydown', e => {
@@ -432,18 +462,23 @@ function renderTabs() {
     lastG = g;
     if (gi?.plegado) continue;
     const name = tabName(p), el = document.createElement('div');
-    el.className = 'tab' + (p === cur ? ' on' : '') + (p === previewTab ? ' pre' : '') + (g ? ' ing' : ''); el.dataset.path = p;
+    el.className = 'tab' + (p === cur ? ' on' : '') + (p === previewTab ? ' pre' : '') + (g ? ' ing' : '') + (tMarcaLado === active && tMarca.has(p) ? ' marc' : ''); el.dataset.path = p;
     if (g) el.style.setProperty('--g', gi.color);
     el.title = p + (p === previewTab ? '\nVista previa: doble clic para fijarla' : '');
     el.innerHTML = `<span></span><b title="Cerrar">✕</b>`;
     const e = edits.get(p);
     setName(el.firstChild, name, true, kind(name).lock ? '🔒 ' : '', e && isDirty(e) ? ' ●' : '');
-    el.onclick = () => p !== cur && openTab(p);
+    el.onclick = e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return marcarTab(p, e.shiftKey); // marcar sin abrir
+      const habia = tMarca.size; tMarca.clear(); tMarcaAncla = null;
+      if (p !== cur) openTab(p); else if (habia) renderTabs();
+    };
     el.ondblclick = () => { pinTab(p); anclarSiFuera(p); }; // fija; si es de fuera, además a 📌 Sueltos
     el.querySelector('b').onclick = e => { e.stopPropagation(); closeTab(p); };
     el.onauxclick = e => e.button === 1 && closeTab(p);
     el.oncontextmenu = e => { // las opciones del archivo, con las de la pestaña arriba
       e.preventDefault();
+      const ms = marcadas(); if (ms.length > 1 && ms.includes(p)) return marcaMenu({ x: e.clientX, y: e.clientY }, ms);
       const close = [['✕  Cerrar pestaña', () => closeTab(p), { title: 'También con clic central en la pestaña' }],
         ['✕  Cerrar las demás', async () => { for (const q of tabs.filter(q => q !== p)) await closeTab(q); }, { disabled: tabs.length < 2 }],
         ...(isWeb(p) ? [] : [['✎  Cambiar nombre…', () => renameTab(p), { key: 'Ctrl+F2', title: isUntitled(p) ? 'Solo el nombre en DeskLens (aún no está guardado); la extensión decide los colores' : 'Renombra el archivo en el disco' }]]),
@@ -454,12 +489,13 @@ function renderTabs() {
     // arrastrar: sobre otra pestaña = reordenar (la raya marca dónde cae) · al chat = adjuntar
     el.draggable = true;
     el.ondragstart = e => {
-      dragTab = p; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData(isVirtual(p) ? 'text/plain' : 'text/desklens-path', isVirtual(p) ? '' : p);
+      dragTab = p; const ms = marcadas(); dragVarias = ms.length > 1 && ms.includes(p) ? ms : null; // marcada: van todas las marcadas
+      e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData(isVirtual(p) ? 'text/plain' : 'text/desklens-path', isVirtual(p) ? '' : p);
       if (panes[1] && !isUntitled(p)) e.dataTransfer.setData('text/desklens-pane', String(active));
       if (isWeb(p) && panes[1]) e.dataTransfer.setData('text/desklens-path', p); // una web también cambia de lado // soltar en el otro lado la mueve allí
     };
-    el.ondragend = () => { dragTab = null; T.querySelectorAll('.dl,.dr').forEach(t => t.classList.remove('dl', 'dr')); };
-    const dropOk = () => (dragTab || dragGroup) && dragTab !== p && !(dragGroup && dragGroup === g) && T.closest('.pane').classList.contains('on');
+    el.ondragend = () => { dragTab = null; dragVarias = null; T.querySelectorAll('.dl,.dr').forEach(t => t.classList.remove('dl', 'dr')); };
+    const dropOk = () => (dragTab || dragGroup) && dragTab !== p && !dragVarias?.includes(p) && !(dragGroup && dragGroup === g) && T.closest('.pane').classList.contains('on');
     el.ondragover = e => {
       if (!dropOk()) return; // en el otro lado: lo recoge su barra
       e.preventDefault(); e.dataTransfer.dropEffect = 'move';
@@ -472,11 +508,12 @@ function renderTabs() {
     el.ondrop = e => {
       if (!dropOk()) return;
       e.preventDefault(); e.stopPropagation();
-      const after = el.classList.contains('dr'), moving = dragGroup ? tabs.filter(q => groupOf(q) === dragGroup) : [dragTab];
-      if (dragTab && groupOf(dragTab) !== g) tg[dragTab] = g || '';
+      const after = el.classList.contains('dr'), moving = dragGroup ? tabs.filter(q => groupOf(q) === dragGroup) : dragVarias || [dragTab];
+      if (dragTab) for (const q of moving) if (groupOf(q) !== g) tg[q] = g || '';
       for (const q of moving) tabs.splice(tabs.indexOf(q), 1);
       tabs.splice(tabs.indexOf(p) + after, 0, ...moving);
-      dragTab = dragGroup = null; persist(); renderTabs();
+      if (dragVarias) tMarca.clear();
+      dragTab = dragGroup = dragVarias = null; persist(); renderTabs();
     };
     T.append(el);
   }
