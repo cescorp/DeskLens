@@ -1,6 +1,12 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · Proyectos al día al volver el foco; agregar-carpeta; confirmación por ajuste
+Motivo: otra IA agregó `H:\TodosLosArchivos_Drive_md` a homeshape importando `organizador.py` en un proceso aparte: ficha y ancla bien, pero la ventana no recargaba y `MAPA.md` quedó viejo (`mapa_luego` murió con ese proceso).
+`organizador.py`: `firma()` = nº de fichas + mtime más reciente de `proyectos/*.json` y `anclas.json` (solo `stat`); si cambió respecto a la última vista por este proceso → `mapa_luego()`. `GET /api/org/firma` y `firma` en `/api/org/estado`. `organizador.js`: `blur` toma la firma de referencia (lo guardado desde la ventana no cuenta), `focus`/`visibilitychange` la compara y, si cambió, `cargar()` (redibuja donde estés; no en Jerarquía, Arranque ni con un diálogo abierto). Sin temporizadores. `window.orgRecargar` para la ventana.
+`ia_validar`/`ia_ejecutar`: acción `carpeta` (parte por nombre o tipo, no Entornos ni un disco entero ni repetida) → `anadir_carpetas`. `desklens_ia.py agregar-carpeta`. ⚙ `ia_fuera_carpeta/copiar/mover/crear` (por defecto sí): apagado → `/api/ia/pedir` lo hace ya (estado `aviso`, sin exigir ventana abierta) y la ventana solo abre/avisa. `MAPA.md` lo explica y pide no editar fichas ni anclas a mano.
+ Probado en copia aislada: agregar con confirmación, sin confirmar, repetida, parte no válida, cambio desde otro proceso → al volver el foco aparece y `MAPA.md` se rehace; foco sin cambios = 2 peticiones `firma` y nada más. Falta la ventana real.
+
 ## 2026-11-29 · Organizador: posiciones de lo desplegado y doble clic en archivos
 `organizador.js`: el `dragfree` de la pizarra guarda también los nodos `.sub`/`.mas` en `O.adm.subpos[vk]` (vista guardada del proyecto en `localStorage`, no en la ficha: no crea versiones), sumando a lo anterior para que lo de una carpeta plegada vuelva al desplegarla. `subPosiciones(cy, vk, nodos)` los recoloca al final de `desplegarEnLote` y en `desplegar` (sin animar `ordenarRama` cuando hay sitio guardado: la animación los movería después). «Ordenar» borra también `subpos` de esa vista. Doble clic en un nodo que no es carpeta → `abrirEnContenedor` (antes `enfocar`, que no abría nada). Probado en copia aislada: Flujo y Red, salir a Contenedor y volver, recargar la ventana, doble clic en `ya.txt`. Falta la ventana real.
 

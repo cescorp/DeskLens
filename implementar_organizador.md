@@ -946,6 +946,11 @@ Hoy `homeshape_calidad` se propone como 🗄 Respaldos (la palabra «calidad» e
 - Copiar, mover y crear se confirman además en la ventana (`ask()`); abrir, no. Nunca encima de otro archivo sin `--conflicto reemplazar|renombrar`; crear nunca reemplaza.
 - Solo dentro de carpetas de esa ficha que estén en este equipo. Lo hecho se abre en una pestaña si DeskLens ve el tipo, y queda en 📋 Actividad.
 
+### ✅ Proyectos al día al volver el foco + agregar-carpeta + confirmación por ajuste (ok y hecho 2026-11-29, v1.177)
+- Al volver a DeskLens: una petición de «firma» (horas de modificación); si cambió, recarga y redibuja donde estés y rehace `MAPA.md`. Sin temporizadores.
+- `desklens_ia.py agregar-carpeta <proyecto> <parte> <ruta>` (con ancla).
+- ⚙ Ajustes › IA: confirmar o no agregar carpeta, copiar, mover y crear (por defecto, sí).
+
 ## Fase 2 · Orden
 Pendientes simples (7), detector de desorden (9), nuevo proyecto (11), **notas ancladas** (ver arriba).
 

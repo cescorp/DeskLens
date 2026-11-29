@@ -2526,6 +2526,21 @@ def restaurar_version(i, v):
     guardar_version(i)
 
 
+# ---------- firma de las fichas: ¿cambió algo desde fuera (otra IA, otro equipo, un script)? ----------
+# Solo horas de modificación (stat), sin abrir nada: la ventana la pregunta al volver el foco y, si cambió, recarga.
+
+_firma_mapa = [None]
+
+
+def firma():
+    ps = [*(COMUN / "proyectos").glob("*.json"), DATA / "anclas.json"]
+    s = f"{len(ps)}:" + str(max((p.stat().st_mtime_ns for p in ps if p.exists()), default=0))
+    if _firma_mapa[0] not in (None, s):  # cambió por fuera de este proceso: MAPA.md al día (si no, lo hizo mapa_luego)
+        mapa_luego()
+    _firma_mapa[0] = s
+    return s
+
+
 # ---------- 🤖 Una IA de fuera agrega, crea o abre archivos en las partes de un proyecto ----------
 # desklens_ia.py llama a /api/ia/*: primero «opciones» (qué carpetas tiene la parte, para que la IA pregunte cuál), luego
 # «pedir» con la elección; la ventana lo confirma con un clic antes de que ia_ejecutar() toque nada. Solo se escribe
@@ -2581,14 +2596,36 @@ def _destino_libre(d):
     return n
 
 
+def _tipo_de_parte(f, parte):
+    """«Material», «material», «Vídeos de clase» (nombre propio de una parte) → su tipo; '' si no se reconoce."""
+    p = _busca(parte, f.get("partes", []), _nombre_parte)
+    if p:
+        return p[0].get("tipo", "")
+    n = _llano(parte)
+    return next((t for t in TIPOS if n in (_llano(t), _llano(NOMBRE_TIPO[t]))), "")
+
+
 def ia_validar(datos):
     """Comprueba un pedido (sin tocar nada) y devuelve el pedido limpio con su «destino». ValueError si no vale."""
     accion = datos.get("accion", "")
-    if accion not in ("copiar", "mover", "crear", "abrir"):
-        raise ValueError("Acción no válida: copiar, mover, crear o abrir.")
+    if accion not in ("copiar", "mover", "crear", "abrir", "carpeta"):
+        raise ValueError("Acción no válida: copiar, mover, crear, abrir o carpeta.")
     f = next((x for x in fichas(ubicar_anclas=True) if x["id"] == datos.get("id")), None)
     if not f:
         raise ValueError("Ese proyecto no existe.")
+    if accion == "carpeta":  # agregar una carpeta entera a una parte, con su ancla (como ＋ Añadir carpetas)
+        ruta, tipo = str(datos.get("ruta", "")).rstrip("\\/"), _tipo_de_parte(f, datos.get("parte", ""))
+        if not tipo or tipo == "entornos":
+            raise ValueError(f"Parte no válida. Partes de «{f['nombre']}»: " + ", ".join(_nombre_parte(p) for p in f.get("partes", []))
+                             + ". O un tipo: " + ", ".join(NOMBRE_TIPO[t] for t in TIPOS if t != "entornos") + ".")
+        if not ruta or not larga(ruta).is_dir():
+            raise ValueError("Esa carpeta no existe.")
+        if Path(ruta).resolve() == Path(Path(ruta).resolve().anchor):
+            raise ValueError("Un disco entero no se agrega a un proyecto.")
+        if any(_llano(c.get("ruta", "")).rstrip("\\/") == _llano(ruta) for p in f.get("partes", []) for c in p.get("carpetas", [])):
+            raise ValueError(f"Esa carpeta ya está en «{f['nombre']}».")
+        destino_parte = next((_nombre_parte(p) for p in f.get("partes", []) if p.get("tipo") == tipo), NOMBRE_TIPO[tipo])
+        return {**datos, "accion": "carpeta", "proyecto": f["nombre"], "tipo": tipo, "ruta": ruta, "carpeta": destino_parte, "destino": ruta}
     carpeta = str(datos.get("carpeta", ""))
     validas = [c["ruta"] for p in f.get("partes", []) for c in p.get("carpetas", [])
                if c.get("estado") in ("ok", "movida") and c.get("ruta") and not c.get("acceso") and not c["ancla"].startswith("remota:")]
@@ -2626,6 +2663,10 @@ def ia_ejecutar(v):
     if v.get("existe"):
         raise ValueError("Ya existe un archivo con ese nombre.")
     d, accion = v["destino"], v["accion"]
+    if accion == "carpeta":
+        anadir_carpetas(v["id"], [{"ruta": v["ruta"], "tipo": v["tipo"]}])
+        actividad("ia", f"IA: carpeta añadida a {v['proyecto']} › {v['carpeta']}", v["ruta"])
+        return d
     if accion == "copiar":
         shutil.copy2(larga(v["origen"]), larga(d))
     elif accion == "mover":
@@ -2662,7 +2703,8 @@ def escribir_mapa():
           f"Generado: {datetime.now().strftime('%Y-%m-%d %H:%M')} · {len(fs)} proyecto(s). Lo mantiene DeskLens: no lo edites a mano.",
           "Solo lectura: no muevas, renombres ni borres los archivos `.desklens-ancla` (unen cada carpeta con su proyecto).",
           f"Para agregar, crear o abrir un archivo en una parte de un proyecto usa `python \"{Path(__file__).resolve().parent.parent / 'desklens_ia.py'}\" opciones \"<proyecto>\" <parte>` "
-          "y luego copiar/mover/crear/abrir (`--help` lo explica). Antes de copiar, mover o crear, pregunta al usuario la carpeta (a, b, c…) y si copiar o mover; "
+          "y luego copiar/mover/crear/abrir, o `agregar-carpeta \"<proyecto>\" <parte> <ruta>` para una carpeta entera (`--help` lo explica). "
+          "No edites las fichas ni las anclas a mano. Antes de copiar, mover o crear, pregunta al usuario la carpeta (a, b, c…) y si copiar o mover; "
           "él lo confirma también en la ventana de DeskLens.", ""]
     for f in sorted(fs, key=lambda x: x["nombre"].lower()):
         tec = ", ".join(f.get("tecnologia", []))
@@ -2844,10 +2886,12 @@ def get(ruta, q, proyectos_desklens=()):
             return 400, {"error": str(e)}
     if r == "pesos":  # 💾 peso de cada proyecto para las tarjetas (lo que falta se calcula aparte)
         return 200, {"pesos": pesos_proyectos()}
+    if r == "firma":  # la ventana al volver el foco: ¿recargo?
+        return 200, {"firma": firma()}
     if r == "estado":
         fs = datos_tarjeta(fichas())
         ya = {c["ruta"].lower() for f in fs for p in f["partes"] for c in p["carpetas"]}
-        return 200, {"ajustes": ajustes(), "fichas": fs, "alertas": sum(f["avisos"] for f in fs),
+        return 200, {"firma": firma(), "ajustes": ajustes(), "fichas": fs, "alertas": sum(f["avisos"] for f in fs),
                      "discos_activos": sum(1 for d in config_discos().values() if d.get("activo")),
                      "sin_convertir": [x for x in proyectos_desklens if x.lower() not in ya],
                      "recorrido": estado_recorrido(),

@@ -8,8 +8,11 @@ Uso (la IA lo ejecuta; tú respondes en el chat):
   python desklens_ia.py mover  "Tienda Online" "H:\\Material\\tienda" "C:\\ruta\\informe.pdf" [--conflicto …]
   python desklens_ia.py crear  "Tienda Online" "H:\\Codigo\\tienda" notas.md [--desde borrador.txt]   (vacío si no)
   python desklens_ia.py abrir  "Tienda Online" "H:\\Material\\tienda" informe.pdf
+  python desklens_ia.py agregar-carpeta "Tienda Online" Material "H:\\Drive\\fotos-tienda"
+      → agrega una carpeta entera a esa parte (con su ancla, como ＋ Añadir carpetas); no mueve nada
 
-Copiar, mover y crear esperan a que confirmes en la ventana de DeskLens (hasta 3 min). Lo hecho se abre en una pestaña
+Copiar, mover, crear y agregar-carpeta esperan a que confirmes en la ventana de DeskLens (hasta 3 min), salvo que
+esa confirmación esté apagada en ⚙ Ajustes › IA. Lo hecho se abre en una pestaña
 si DeskLens ve ese tipo. Puerto: el de ⚙ Ajustes (config.json) o la variable DESKLENS_PUERTO.
 Para la IA: lee primero historial/organizador/MAPA.md (proyectos, partes y carpetas) y PREGUNTA al usuario la carpeta
 (a, b, c…) y si copiar o mover antes de ejecutar copiar/mover/crear.
@@ -72,29 +75,33 @@ def main():
         s.add_argument("--conflicto", choices=["renombrar", "reemplazar"], default="")
     c = sub.add_parser("crear"); c.add_argument("proyecto"); c.add_argument("carpeta"); c.add_argument("nombre"); c.add_argument("--desde", default="")
     b = sub.add_parser("abrir"); b.add_argument("proyecto"); b.add_argument("carpeta"); b.add_argument("nombre")
+    g = sub.add_parser("agregar-carpeta"); g.add_argument("proyecto"); g.add_argument("parte"); g.add_argument("ruta")
     a = ap.parse_args()
 
     if a.orden == "opciones":
         r = llamar("/api/ia/opciones", {"proyecto": a.proyecto, "parte": a.parte, "archivo": str(Path(a.archivo).resolve()) if a.archivo else ""})
         salir(r, 1 if r.get("error") else 0)
 
-    pedido = {"accion": a.orden, "id": proyecto_id(a.proyecto), "carpeta": a.carpeta}
+    if a.orden == "agregar-carpeta":
+        pedido = {"accion": "carpeta", "id": proyecto_id(a.proyecto), "parte": a.parte, "ruta": str(Path(a.ruta).resolve())}
+    else:
+        pedido = {"accion": a.orden, "id": proyecto_id(a.proyecto), "carpeta": a.carpeta}
     if a.orden in ("copiar", "mover"):
         pedido.update(origen=str(Path(a.origen).resolve()), conflicto=a.conflicto)
     elif a.orden == "crear":
         pedido.update(nombre=a.nombre, contenido=Path(a.desde).read_text(encoding="utf-8") if a.desde else "")
-    else:
+    elif a.orden == "abrir":
         pedido.update(nombre=a.nombre)
     r = llamar("/api/ia/pedir", pedido)
     if r.get("error"):
         salir(r, 1)
-    if a.orden != "abrir":
+    if a.orden != "abrir" and r.get("estado") == "espera":
         print("Esperando a que lo confirmes en la ventana de DeskLens…", file=sys.stderr)
     fin = time.time() + 180
     while time.time() < fin:
         e = llamar(f"/api/ia/estado?id={r['id']}")
         if e.get("estado") in ("hecho", "cancelado", "error", "desconocido"):
-            if e["estado"] == "hecho" and not e.get("abre"):
+            if e["estado"] == "hecho" and not e.get("abre") and a.orden != "agregar-carpeta":
                 e["aviso"] = "DeskLens no abre este tipo de archivo: está en su carpeta, ábrelo con su programa."
             salir(e, 0 if e["estado"] == "hecho" else 1)
         time.sleep(0.7)

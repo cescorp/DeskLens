@@ -132,6 +132,21 @@
     pintar();
     gitTarjetas();
   }
+  // Al volver el foco a DeskLens: si las fichas cambiaron por fuera (otra IA, otro equipo, un script) se recargan y se
+  // redibuja donde estés. Sin temporizadores: mientras no miras DeskLens no hay peticiones; al volver, una (solo horas
+  // de modificación en el servidor). No se recarga con un diálogo abierto (perderías lo que escribes).
+  let firmaEnCurso = false;
+  async function alVolver() {
+    if (!on() || !O.st || firmaEnCurso || document.hidden || O.pantalla === 'jerarquia' || O.pantalla === 'arranque' || document.querySelector('dialog[open]') || $('#menu')) return;
+    firmaEnCurso = true;
+    try { const r = await api('/api/org/firma'); if (O.st.firma && r.firma !== O.st.firma) { await cargar(); flash('🗂 Proyectos al día (hubo cambios mientras no mirabas)'); } }
+    catch { } finally { firmaEnCurso = false; }
+  }
+  // al irte se toma la firma de referencia: así lo que guardaste tú desde la ventana no cuenta como «cambio de fuera»
+  const alIrte = () => { if (on() && O.st) api('/api/org/firma').then(r => { O.st.firma = r.firma; }).catch(() => {}); };
+  addEventListener('focus', alVolver); addEventListener('blur', alIrte);
+  window.orgRecargar = () => { if (on() && O.st && O.pantalla !== 'jerarquia' && !document.querySelector('dialog[open]')) cargar(); }; // 🤖 carpeta agregada por una IA
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) alVolver(); });
   function insignia() {
     btn.querySelector('.obadge')?.remove();
     if (O.st?.alertas) btn.insertAdjacentHTML('beforeend', `<span class="obadge" title="Anclas no encontradas">${O.st.alertas}</span>`);
@@ -2557,15 +2572,20 @@
   // ---------- subflujo · subred: doble clic en una carpeta despliega su contenido ahí mismo (12 + «… N más») ----------
   const bajo = (r, base) => { const a = String(r || '').toLowerCase(), b = String(base || '').toLowerCase(); return a === b || a.startsWith(b + '\\') || a.startsWith(b + '/'); };
   const SUB_MAX = 12;
+  // ¿Ya colocaste algo a mano en esta vista? Entonces desplegar o plegar no reordena la rama: solo pone o quita lo de esa
+  // carpeta y lo demás se queda donde lo dejaste (antes se recolocaba todo desde la raíz).
+  const aMano = (f, vk) => Object.keys(O.adm.subpos?.[vk] || {}).length > 0 || Object.keys(f.posiciones?.[vk] || {}).length > 0;
   async function desplegar(f, cy, n, restaurar = false) {
     if (!n?.length && !n?.id) return;
     const ruta = n.data('ruta'), vista = O.adm.vista, exp = O.adm.exp[vista] ||= [];
+    const vkM = f.raiz_nombre ? vista + ':nombre' : vista, quieto = aMano(f, vkM);
     const ya = cy.nodes().filter(x => x.data('desde') && bajo(x.data('desde'), ruta));
     const todos = cy.scratch('todos') || cy.scratch('todos', {}).scratch('todos'); // ruta → lo que tiene (para contar por tipo)
     if (ya.length) { // abierta: se pliega (con lo de dentro)
       if (restaurar) return;
       cy.remove(ya); n.removeClass('abierta');
-      ordenarRama(cy, n, vista === 'flujo', true); // lo de alrededor se vuelve a juntar
+      if (!quieto) ordenarRama(cy, n, vista === 'flujo', true); // lo de alrededor se vuelve a juntar (si no lo colocaste tú)
+      else if (vista !== 'flujo') ladosRed(cy);
       for (const r of Object.keys(todos)) if (bajo(r, ruta)) delete todos[r];
       cy.scratch('pintarFiltro')?.();
       O.adm.exp[vista] = exp.filter(r => !bajo(r, ruta)); return guardarVista();
@@ -2598,7 +2618,8 @@
     if (!cy.scratch('lote')) { // en lote: se ordena una vez al final
       const vk = f.raiz_nombre ? vista + ':nombre' : vista, sp = O.adm.subpos?.[vk] || {}, nuevosN = cy.nodes().filter(x => x.data('desde') === ruta);
       const conSitio = nuevosN.some(x => sp[x.id()]); // ya los colocaste antes: sin animar, para dejarlos donde estaban
-      ordenarRama(cy, n, flujo, !restaurar && !conSitio); if (conSitio) subPosiciones(cy, vk, nuevosN);
+      if (!quieto) ordenarRama(cy, n, flujo, !restaurar && !conSitio); // colocado a mano: lo nuevo se queda en su abanico, junto a su carpeta
+      if (conSitio) subPosiciones(cy, vk, nuevosN);
       cy.scratch('pintarFiltro')?.();
     }
     if (!restaurar && !exp.includes(ruta)) { exp.push(ruta); guardarVista(); }

@@ -152,6 +152,11 @@ SETTINGS = [
     ("ia_limite_tokens", "IA", "Límite de tokens por mensaje antes de preguntar", 2000, 100, 200000),
     ("ia_permitir_sensibles", "IA", "Permitir adjuntar y enviar a la IA archivos sensibles (.env, claves, credenciales…)", True, None, None),
     ("ia_confirmar_aplicar", "IA", "Pedir confirmación antes de aplicar los cambios que propone la IA (si no, se aplican solos y queda «Deshacer»)", False, None, None),
+    # 🤖 desklens_ia.py (una IA de fuera, p. ej. Claude Code): qué pide un clic en la ventana antes de hacerse
+    ("ia_fuera_carpeta", "IA", "IA de fuera (desklens_ia.py): confirmar en la ventana antes de agregar una carpeta a un proyecto (con ancla)", True, None, None),
+    ("ia_fuera_copiar", "IA", "IA de fuera: confirmar antes de copiar un archivo a un proyecto", True, None, None),
+    ("ia_fuera_mover", "IA", "IA de fuera: confirmar antes de mover un archivo a un proyecto", True, None, None),
+    ("ia_fuera_crear", "IA", "IA de fuera: confirmar antes de crear un archivo nuevo en un proyecto", True, None, None),
     ("reglas_aviso_tokens", "IA", "Aviso de reglas largas a partir de (tokens)", 300, 50, 100000),
     ("recup_espera_seg", "Recuperación", "Copia de seguridad al dejar de escribir (segundos)", 2, 1, 60),
     ("recup_max_seg", "Recuperación", "Copia como máximo cada (segundos) mientras escribes", 10, 2, 600),
@@ -4814,12 +4819,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(200, {})
             if url.path == "/api/pendientes":  # archivos que otra instancia pidió abrir aquí
                 out, pending_open[:] = pending_open[:], []
-                ia = [{**v["pedido"], "id": k} for k, v in ia_pedidos.items() if v["estado"] == "espera"]
-                for x in ia:
-                    ia_pedidos[x["id"]]["estado"] = "visto"  # la ventana lo pregunta una sola vez
+                ia = [{**v["pedido"], "id": k, **({"destino": v["destino"], "abre": v["abre"]} if v["estado"] == "aviso" else {})}
+                      for k, v in ia_pedidos.items() if v["estado"] in ("espera", "aviso")]
+                for x in ia:  # la ventana lo pregunta (o lo abre, si ya se hizo sin confirmar) una sola vez
+                    ia_pedidos[x["id"]]["estado"] = "hecho" if x.get("auto") else "visto"
                 return self.send_json(200, {"rutas": out, "ia": ia})
             if url.path == "/api/ia/estado":  # desklens_ia.py espera la respuesta de la ventana
                 v = ia_pedidos.get(q.get("id", ""))
+                if v and v["estado"] == "aviso":  # hecho sin confirmar; la ventana aún no lo ha recogido
+                    v = {**v, "estado": "hecho"}
                 return self.send_json(200, {k: v[k] for k in ("estado", "destino", "error", "abre") if k in v} if v else {"estado": "desconocido"})
             if url.path == "/api/ajustes":
                 return self.send_json(200, {"valores": ajustes(), "lista": [
@@ -5015,16 +5023,27 @@ class Handler(BaseHTTPRequestHandler):
                         r["abre_aqui"] = abre_aqui(data["archivo"])
                     return self.send_json(200, r)
                 if url == "/api/ia/pedir":
-                    if time.time() - last_ping > 60:
-                        return self.send_json(409, {"error": "La ventana de DeskLens no está abierta: ábrela y vuelve a pedirlo."})
                     v = org.ia_validar(data)
                     if v.get("existe"):
                         return self.send_json(409, {"error": "Ya existe un archivo con ese nombre en esa carpeta.", "existe": v["destino"],
                                                     "opciones": ["reemplazar", "renombrar", "cancelar"] if v["accion"] != "crear" else ["otro nombre", "cancelar"]})
+                    # ⚙ Ajustes › IA: copiar, mover, crear y agregar carpeta se confirman en la ventana salvo que se apague;
+                    # abrir nunca pregunta (no cambia nada)
+                    confirmar = v["accion"] != "abrir" and ajuste("ia_fuera_" + v["accion"])
+                    if confirmar and time.time() - last_ping > 60:
+                        return self.send_json(409, {"error": "La ventana de DeskLens no está abierta: ábrela y vuelve a pedirlo."})
                     i = uuid.uuid4().hex[:12]
-                    ia_pedidos[i] = {"pedido": {k: v.get(k) for k in ("accion", "proyecto", "carpeta", "origen", "nombre", "destino", "conflicto", "abrir")},
-                                     "datos": v, "estado": "espera", "abre": abre_aqui(v["destino"] if v["accion"] in ("abrir", "crear") else v.get("origen") or v["destino"])}
-                    # «abrir» no cambia nada: la ventana lo abre sin preguntar (y responde sí)
+                    ia_pedidos[i] = {"pedido": {k: v.get(k) for k in ("accion", "proyecto", "carpeta", "origen", "nombre", "destino", "conflicto", "abrir", "ruta")},
+                                     "datos": v, "estado": "espera",
+                                     "abre": v["accion"] != "carpeta" and abre_aqui(v["destino"] if v["accion"] in ("abrir", "crear") else v.get("origen") or v["destino"])}
+                    if not confirmar and v["accion"] != "abrir":  # sin confirmar: se hace ya; la ventana solo lo abre y lo dice
+                        p = ia_pedidos[i]
+                        try:
+                            p.update(destino=org.ia_ejecutar(v), estado="aviso")
+                        except (ValueError, OSError) as e:
+                            p.update(estado="error", error=str(e))
+                            return self.send_json(400, {"error": str(e)})
+                        p["pedido"]["auto"] = True
                     return self.send_json(200, {"id": i, "estado": ia_pedidos[i]["estado"], "abre": ia_pedidos[i]["abre"]})
                 if url == "/api/ia/responder":  # la ventana: Sí / Cancelar
                     p = ia_pedidos.get(data.get("id", ""))

@@ -1,6 +1,11 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.177 · 2026-11-29 · 🗂 Proyectos se pone al día solo, y tu IA agrega carpetas
+- Si otra IA, otro equipo o un programa cambia tus proyectos, al volver a DeskLens lo ves al momento, sin recargar. Mientras no miras DeskLens no gasta nada.
+- Tu IA también puede agregar una carpeta entera a una parte («agrega esta carpeta a Material de homeshape»), con su ancla.
+- En ⚙ Ajustes › IA eliges qué pide tu clic de confirmación: agregar carpeta, copiar, mover o crear (por defecto, todo).
+
 ## v1.176 · 2026-11-29 · Flujo y Red recuerdan dónde pones lo desplegado
 - Lo que sale al desplegar una carpeta (sus archivos y subcarpetas) se queda donde lo pusiste, aunque abras un archivo, cambies de vista o cierres DeskLens.
 - Doble clic en un archivo del dibujo lo abre en una pestaña del proyecto.
