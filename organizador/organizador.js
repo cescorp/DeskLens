@@ -1515,7 +1515,7 @@
     try { v = JSON.parse(LS('desklens.org.vista.' + f.id) || '{}'); } catch {}
     O.adm = { id: f.id, tab: TAB_VIEJA[v.tab] || v.tab || 'archivos', secc: { datos: true, partes: true, historial: false, ...(v.secc || {}) }, sinArbol: !!v.sinArbol, q: v.q || '', arbolW: v.arbolW || 320, scroll: v.scroll || 0, ultimo: v.ultimo || '',
       abiertas: new Set(v.abiertas || JSON.parse(LS('desklens.org.abiertas.' + f.id) || '[]')),
-      vista: v.vista || 'contenedor', cmp: v.cmp || { v: '', modo: 'encima', solo: false }, cam: v.cam || {}, mini: v.mini ?? true, notaAbierta: v.notaAbierta || '', notas: [],
+      vista: v.vista || 'contenedor', cmp: v.cmp || { v: '', modo: 'encima', solo: false }, cam: v.cam || {}, subpos: v.subpos || {}, mini: v.mini ?? true, notaAbierta: v.notaAbierta || '', notas: [],
       reabrir: true, // su último archivo se abre al entrar (una vez)
       info: { abierto: false, sel: null, ancho: 380, pest: 'info', ...(v.info || {}) }, exp: { flujo: [], red: [], ...(v.exp || {}) },
       filtro: { q: '', ocultos: [], abierto: true, ...(v.filtro || {}) } }; // ⓘ panel y carpetas desplegadas en Flujo/Red
@@ -1667,7 +1667,7 @@
   }
   const guardarVista = () => O.adm && LS('desklens.org.vista.' + O.adm.id, JSON.stringify({ tab: O.adm.tab, q: O.adm.q, arbolW: O.adm.arbolW,
     scroll: O.adm.scroll, ultimo: O.adm.ultimo, abiertas: [...O.adm.abiertas], vista: O.adm.vista, cmp: O.adm.cmp, cam: O.adm.cam, mini: O.adm.mini,
-    notaAbierta: O.adm.notaAbierta, info: O.adm.info, exp: O.adm.exp, filtro: O.adm.filtro, secc: O.adm.secc, sinArbol: O.adm.sinArbol }));
+    notaAbierta: O.adm.notaAbierta, info: O.adm.info, exp: O.adm.exp, filtro: O.adm.filtro, secc: O.adm.secc, sinArbol: O.adm.sinArbol, subpos: O.adm.subpos }));
   const guardarAbiertas = guardarVista;
   // ▯ de las pestañas (y Ctrl+B) dentro de un proyecto, en el Contenedor: oculta o muestra el árbol del proyecto en vez de
   // la barra lateral de DeskLens (que aquí no se ve). Se recuerda por proyecto.
@@ -2307,7 +2307,8 @@
     B.querySelector('#pZp').onclick = () => cy.zoom({ level: cy.zoom() * 1.2, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
     B.querySelector('#pR').onclick = async () => {
       if (await ask('Ordenar', `Todo se vuelve a colocar solo en ${vista === 'flujo' ? 'Flujo' : 'Red'}. Las posiciones que diste a mano quedan en el Historial (se pueden recuperar).`, ['Ordenar', 'Cancelar']) !== 'Ordenar') return;
-      const pos = { ...(f.posiciones || {}) }; pos[vistaPos(N, vista)] = {}; await guardarDiagrama(f, { posiciones: pos }); admin();
+      const pos = { ...(f.posiciones || {}) }; pos[vistaPos(N, vista)] = {}; if (O.adm.subpos) delete O.adm.subpos[vistaPos(N, vista)]; guardarVista();
+      await guardarDiagrama(f, { posiciones: pos }); admin();
     };
     // minimapa (se recuerda si está a la vista)
     const mini = minimapa(lienzos.querySelector('#cyA'), cy);
@@ -2352,6 +2353,7 @@
       if (!doble) return;
       const r = n.data('ruta'), viva = n.data('clase') === 'sub' || ['ok', 'movida'].includes(n.data('estado'));
       if (!r || !viva || n.data('estado') === 'remota') return;
+      if (!esDirNodo(n)) return abrirEnContenedor(r); // archivo: a una pestaña del proyecto (lo mismo que su menú)
       if (cy.scratch('foco') === r && esDirNodo(n) && n.hasClass('abierta')) { desplegar(f, cy, n); quitarFoco(cy); } // otra vez en el foco: se pliega
       else enfocar(f, cy, r);
     });
@@ -2360,7 +2362,12 @@
     cy.on('tap', 'edge[clase="tuya"], node[clase="caja"]', e => { if (!conectar) menuElemento(f, cy, e.target, e.originalEvent); });
     let tp; cy.on('dragfree', 'node', () => { clearTimeout(tp); tp = setTimeout(() => { // posiciones de esta vista, en la ficha
       const pos = { ...(f.posiciones || {}) }, vk = vistaPos(N, vista); pos[vk] = {};
-      cy.nodes().not('.fantasma, .sub, .bloque').forEach(n => { pos[vk][n.id()] = n.position(); }); // lo desplegado no se guarda: se recoloca al abrir
+      cy.nodes().not('.fantasma, .sub, .mas, .bloque').forEach(n => { pos[vk][n.id()] = n.position(); });
+      // lo desplegado va aparte, en la vista guardada del proyecto (no en la ficha: no crea versiones). Se suma a lo de
+      // antes: lo de una carpeta ahora plegada vuelve a su sitio al desplegarla otra vez
+      const sp = (O.adm.subpos ||= {})[vk] = { ...(O.adm.subpos[vk] || {}) };
+      cy.nodes('.sub, .mas').forEach(n => { sp[n.id()] = n.position(); });
+      guardarVista();
       guardarDiagrama(f, { posiciones: pos });
     }, 600); });
     if (vista === 'red') { // pasar el ratón: resalta sus vecinos
@@ -2394,8 +2401,7 @@
     pendCapa(f, cy, lienzos.querySelector('#cyA'));
     filtroPizarra(f, cy);
     B.querySelector('#pI1').onclick = () => infoAlternar(f, panel, B);
-    await desplegarEnLote(f, cy, [...(O.adm.exp[vista] || [])].sort((a, b) => a.length - b.length), false); // lo que dejaste desplegado
-    if (O.adm.info.abierto) O.adm.info.pest === 'exp' ? explorarEnPanel(f, panel) : infoMostrar(f, panel, O.adm.info.sel || { tipo: 'proyecto' });
+    await desplegarEnLote(f, cy, [...(O.adm.exp[vista] || [])].sort((a, b) => a.length - b.length), false); // lo que dejaste desplegado    if (O.adm.info.abierto) O.adm.info.pest === 'exp' ? explorarEnPanel(f, panel) : infoMostrar(f, panel, O.adm.info.sel || { tipo: 'proyecto' });
   }
   // dibuja un modelo en un lienzo; con «dif», marca los cambios y añade los quitados como fantasma
   // ancho del texto de un nodo (la línea más larga), con la misma letra que usa la pizarra
@@ -2589,8 +2595,20 @@
     }));
     n.addClass('abierta');
     if (!flujo) ladosRed(cy);
-    if (!cy.scratch('lote')) { ordenarRama(cy, n, flujo, !restaurar); cy.scratch('pintarFiltro')?.(); } // en lote: se ordena una vez al final
+    if (!cy.scratch('lote')) { // en lote: se ordena una vez al final
+      const vk = f.raiz_nombre ? vista + ':nombre' : vista, sp = O.adm.subpos?.[vk] || {}, nuevosN = cy.nodes().filter(x => x.data('desde') === ruta);
+      const conSitio = nuevosN.some(x => sp[x.id()]); // ya los colocaste antes: sin animar, para dejarlos donde estaban
+      ordenarRama(cy, n, flujo, !restaurar && !conSitio); if (conSitio) subPosiciones(cy, vk, nuevosN);
+      cy.scratch('pintarFiltro')?.();
+    }
     if (!restaurar && !exp.includes(ruta)) { exp.push(ruta); guardarVista(); }
+  }
+  // lo desplegado vuelve a donde lo dejaste a mano (O.adm.subpos[vista], por id «s:<ruta>» / «mas:<ruta>»); lo que no
+  // tiene sitio guardado se queda donde lo puso el orden automático
+  function subPosiciones(cy, vk, nodos) {
+    const sp = O.adm?.subpos?.[vk]; if (!sp || cy.destroyed()) return;
+    cy.batch(() => (nodos || cy.nodes('.sub, .mas')).forEach(n => { if (sp[n.id()]) n.position(sp[n.id()]); }));
+    if (O.adm.vista !== 'flujo') ladosRed(cy);
   }
   // varias carpetas de una vez (al volver al proyecto o al filtrar): se despliegan todas y se ordena una vez cada rama
   async function desplegarEnLote(f, cy, rutas, animar) {
@@ -2604,7 +2622,9 @@
     } finally { cy.scratch('lote', false); }
     if (cy.destroyed()) return;
     const flujo = O.adm.vista === 'flujo', hechas = new Set();
-    for (const n of cy.nodes('.abierta').toArray()) { const a = anclaDe(n); if (!hechas.has(a.id())) { hechas.add(a.id()); ordenarRama(cy, a, flujo, animar); } }
+    const vk = f.raiz_nombre ? O.adm.vista + ':nombre' : O.adm.vista, conSitio = Object.keys(O.adm.subpos?.[vk] || {}).length > 0;
+    for (const n of cy.nodes('.abierta').toArray()) { const a = anclaDe(n); if (!hechas.has(a.id())) { hechas.add(a.id()); ordenarRama(cy, a, flujo, animar && !conSitio); } }
+    subPosiciones(cy, vk); // …y donde lo dejaste (sin animar: la animación lo movería después)
     cy.scratch('pintarFiltro')?.();
   }
   // Lo desplegado, ordenado como un árbol (aprobado 2026-11-22): cada carpeta abierta tiene su sitio y sus cosas no se mezclan

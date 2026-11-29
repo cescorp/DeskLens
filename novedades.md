@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.176 · 2026-11-29 · Flujo y Red recuerdan dónde pones lo desplegado
+- Lo que sale al desplegar una carpeta (sus archivos y subcarpetas) se queda donde lo pusiste, aunque abras un archivo, cambies de vista o cierres DeskLens.
+- Doble clic en un archivo del dibujo lo abre en una pestaña del proyecto.
+
 ## v1.175 · 2026-11-29 · Notas de Obsidian con sus imágenes y enlaces
 - En un .md, `![[imagen.png]]` se ve como imagen (también con ancho: `![[imagen.png|300]]`), aunque esté en la carpeta de adjuntos o en otra parte del vault o del proyecto.
 - `[[Otra nota]]` es un enlace: un clic la abre en otra pestaña. Lo que no se encuentra sale en gris. El texto del archivo no cambia.
