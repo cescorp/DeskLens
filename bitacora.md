@@ -1,6 +1,40 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · 🔁 Traspaso: estado al cierre para seguir con otra IA
+Complementa los traspasos del 2026-11-22 y 24 (más abajo: datos, pruebas, copia aislada, reglas del usuario y trampas; todo sigue valiendo).
+**Estado de git.**
+- Rama de trabajo **`privado`**, en `620f3bd`, solo en este PC y **nunca se sube**. Árbol limpio. `publico` no se tocó.
+- Commits de hoy (encima de `076d57e`), de dos sesiones a la vez:
+  - `f19c7b0` · ＋ Añadir carpetas arrastrando en «Así queda» (v1.168).
+  - `93c7697` · Ctrl + arrastrar mueve el nodo con toda su rama, Flujo y Red (v1.169).
+  - `bfd57d7` · Responsive parte 2, pantallas angostas: **paso A hecho** (v1.170).
+  - `e5d65e9` · `desklens_ia.py`: una IA de fuera agrega, crea o abre archivos en un proyecto (v1.171).
+  - `b51d5d1` · 🗂 Abrir como proyecto desde la barra lateral (v1.172).
+  - `96d60c7` / `7da0598` · Menú único del clic derecho con submenús; Información de carpetas; el mismo menú en el árbol del proyecto (v1.173–174).
+  - `2b32800` · Markdown estilo Obsidian: `![[imagen]]` y `[[nota]]` al verlo (v1.175).
+  - `416eda1` · Flujo y Red recuerdan lo desplegado (`O.adm.subpos`); doble clic en archivo lo abre (v1.176).
+  - `0888761` · Proyectos al día al volver el foco (`/api/org/firma`); `agregar-carpeta`; confirmación por ajuste ⚙ `ia_fuera_*` (v1.177).
+  - `620f3bd` · Desplegar una carpeta no recoloca lo puesto a mano (v1.178). Parte de este arreglo entró ya en `0888761` (las dos sesiones editaban `organizador.js`).
+- Pruebas: `test_desklens.py` y `test_organizador.py` en OK tras los últimos cambios.
+
+**Cambios en los datos reales del usuario (pedidos por él).**
+- El vault de Obsidian `H:\Mi Baul\MisIdeas` está añadido como **proyecto** de DeskLens (`config.json › proyectos`).
+- homeshape › Material tiene `H:\TodosLosArchivos_Drive_md` (la agregó otra IA importando `organizador.py`; ancla y `MAPA.md` bien).
+
+**Para una IA de fuera (nuevo).**
+- `python G:\Atril\desklens_ia.py opciones "<proyecto>" <parte> [--archivo …]` → carpetas a, b, c… para preguntar; luego `copiar | mover | crear | abrir | agregar-carpeta`. `MAPA.md` lo explica. **No editar fichas ni anclas a mano** ni importar `organizador.py`: ir siempre por el servidor.
+- Copiar, mover, crear y agregar carpeta se confirman en la ventana salvo que el usuario lo apague en ⚙ Ajustes › IA.
+- El usuario **no quiso** añadir esta guía a su `CLAUDE.md` / `AGENTS.md` globales: basta con `MAPA.md`.
+
+**Comprobado en la ventana real (reiniciada a las 05:17):** el servidor sirve todo lo de hoy; `opciones` responde con las carpetas reales de homeshape; el usuario dio «todo ok». Las pruebas a mano en la ventana son suyas (no dejar pestañas abiertas en su DeskLens).
+
+**Avisos.**
+- Copias aisladas: `127.0.0.1:8799` es de la otra sesión y tiene un servidor viejo (pide reiniciar). La de esta sesión era `8797` (`scratchpad/servidor_ia.py`, datos en `scratchpad/datos-ia`, proyecto «Prueba IA» con carpetas de `scratchpad/demo-ia`); hay que arrancarla de nuevo.
+- Los trabajos en segundo plano de PowerShell no sobreviven entre llamadas: para esperar una confirmación de la ventana, lanzar `desklens_ia.py` con Bash en segundo plano.
+- Si dos sesiones editan el mismo archivo, hacer commit solo de los propios y mirar el `git diff` antes (`@@` de cada trozo).
+
+**Lo que sigue** (el usuario elige el orden; antes de construir, dibujar y esperar su «ok»): `## Pendientes › ▶ Próximos pasos detallados` → **B** · responsive teléfono, **C** · trabajo en red, **D** · fallo `gitStatsDraw`; además 10 · respaldo de BD y 12 · buscador global. Ideas que salieron hoy sin pedir aún: que la IA lleve siempre al proyecto al abrir (hoy se abre donde estés).
 ## 2026-11-29 · Flujo y Red: desplegar no recoloca lo puesto a mano (v1.178)
 Fallo: doble clic en una carpeta (`enfocar` → `desplegar`) llamaba a `ordenarRama` desde el ancla (la raíz) y recolocaba toda la rama, también lo que el usuario había movido; al plegar, igual. `organizador.js`: `aMano(f, vk)` (hay `O.adm.subpos[vk]` o `f.posiciones[vk]`) → `desplegar` con `quieto` no llama a `ordenarRama` ni al desplegar (lo nuevo queda en su abanico junto a la carpeta) ni al plegar (solo `ladosRed`), y guarda en `subpos` lo recién desplegado para que al volver al proyecto salga igual. Sin nada colocado a mano, el orden automático sigue. El 🎯 foco sigue plegando las hermanas. Nota: `aMano`/`quieto` entraron en el commit 0888761 de otra sesión (mismo archivo); este commit lleva el guardado en `subpos`. Probado en la copia aislada (Red y Flujo, y tras recargar).
 
