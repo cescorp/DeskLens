@@ -1,6 +1,9 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-29 · Flujo y Red: desplegar no recoloca lo puesto a mano (v1.178)
+Fallo: doble clic en una carpeta (`enfocar` → `desplegar`) llamaba a `ordenarRama` desde el ancla (la raíz) y recolocaba toda la rama, también lo que el usuario había movido; al plegar, igual. `organizador.js`: `aMano(f, vk)` (hay `O.adm.subpos[vk]` o `f.posiciones[vk]`) → `desplegar` con `quieto` no llama a `ordenarRama` ni al desplegar (lo nuevo queda en su abanico junto a la carpeta) ni al plegar (solo `ladosRed`), y guarda en `subpos` lo recién desplegado para que al volver al proyecto salga igual. Sin nada colocado a mano, el orden automático sigue. El 🎯 foco sigue plegando las hermanas. Nota: `aMano`/`quieto` entraron en el commit 0888761 de otra sesión (mismo archivo); este commit lleva el guardado en `subpos`. Probado en la copia aislada (Red y Flujo, y tras recargar).
+
 ## 2026-11-29 · Proyectos al día al volver el foco; agregar-carpeta; confirmación por ajuste
 Motivo: otra IA agregó `H:\TodosLosArchivos_Drive_md` a homeshape importando `organizador.py` en un proceso aparte: ficha y ancla bien, pero la ventana no recargaba y `MAPA.md` quedó viejo (`mapa_luego` murió con ese proceso).
 `organizador.py`: `firma()` = nº de fichas + mtime más reciente de `proyectos/*.json` y `anclas.json` (solo `stat`); si cambió respecto a la última vista por este proceso → `mapa_luego()`. `GET /api/org/firma` y `firma` en `/api/org/estado`. `organizador.js`: `blur` toma la firma de referencia (lo guardado desde la ventana no cuenta), `focus`/`visibilitychange` la compara y, si cambió, `cargar()` (redibuja donde estés; no en Jerarquía, Arranque ni con un diálogo abierto). Sin temporizadores. `window.orgRecargar` para la ventana.

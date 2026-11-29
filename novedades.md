@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.178 · 2026-11-29 · Flujo y Red: desplegar una carpeta no descoloca lo que moviste
+- Si ya colocaste nodos a mano, el doble clic en una carpeta solo despliega lo suyo junto a ella; lo demás se queda donde lo dejaste. Lo recién desplegado también se recuerda.
+- Si nunca moviste nada, se sigue ordenando solo, como antes.
+
 ## v1.177 · 2026-11-29 · 🗂 Proyectos se pone al día solo, y tu IA agrega carpetas
 - Si otra IA, otro equipo o un programa cambia tus proyectos, al volver a DeskLens lo ves al momento, sin recargar. Mientras no miras DeskLens no gasta nada.
 - Tu IA también puede agregar una carpeta entera a una parte («agrega esta carpeta a Material de homeshape»), con su ancla.

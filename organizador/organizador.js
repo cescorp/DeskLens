@@ -2620,6 +2620,10 @@
       const conSitio = nuevosN.some(x => sp[x.id()]); // ya los colocaste antes: sin animar, para dejarlos donde estaban
       if (!quieto) ordenarRama(cy, n, flujo, !restaurar && !conSitio); // colocado a mano: lo nuevo se queda en su abanico, junto a su carpeta
       if (conSitio) subPosiciones(cy, vk, nuevosN);
+      if (quieto && !restaurar && !conSitio) { // su abanico se recuerda: al volver al proyecto sale igual (y no según el orden automático)
+        const sp2 = (O.adm.subpos ||= {})[vk] = { ...(O.adm.subpos[vk] || {}) };
+        nuevosN.forEach(x => { sp2[x.id()] = { ...x.position() }; });
+      }
       cy.scratch('pintarFiltro')?.();
     }
     if (!restaurar && !exp.includes(ruta)) { exp.push(ruta); guardarVista(); }
