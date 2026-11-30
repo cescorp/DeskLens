@@ -542,8 +542,15 @@ assert.deepStrictEqual(findRefs('Ver 1 Samuel 4:4 y 1 Samuel 8:5, 20; Deuteronom
     desklens.idx_pass()
     st = desklens.idx_status()
     assert st["fase"] == "al día" and st["por_estado"]["pdf_pendiente"] >= 1 and st["archivos"] > 5
-    r = desklens.search("jehova filisteos")  # sin tildes y con prefijo
+    r = desklens.search("jehova")  # sin tildes
     assert [x["nombre"] for x in r["contenido"]] == ["notas arca.md"] and "[[Jehová]]" in r["contenido"][0]["fragmento"]
+    # varias palabras: el trozo seguido, la primera puede ser final de palabra y la última principio (2026-11-30)
+    r = desklens.search("ca de jehova vol")
+    assert [x["nombre"] for x in r["contenido"]] == ["notas arca.md"] and "[[arca de Jehová volvió]]" in r["contenido"][0]["fragmento"]
+    assert not desklens.search("jehova filisteos")["contenido"]  # no van seguidas
+    # varias frases entre comillas: el archivo debe tenerlas todas (cada una seguida)
+    assert {x["nombre"] for x in desklens.search('"arca de" "los filisteos"')["contenido"]} == {"notas arca.md"}
+    assert not desklens.search('"arca de" "los egipcios"')["contenido"]  # 1 de 2: no
     assert [x["nombre"] for x in desklens.search("arca .md")["nombres"]] == ["notas arca.md"]
     assert desklens.search('"de los filisteos"')["contenido"] and not desklens.search('"filisteos de los"')["contenido"]
     assert any(x["nombre"] == ".env" for x in desklens.search("CLAVE")["contenido"])  # local: también lo sensible

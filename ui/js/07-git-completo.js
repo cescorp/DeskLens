@@ -1070,6 +1070,7 @@ let sres = null, sfilt = '', sfold = new Set();
 // proyectos quitados de los resultados con su clic derecho: siguen fuera en las búsquedas siguientes, hasta salir del
 // buscador (sideView los vuelve a poner). No cambian «En:»: es solo para dejar de verlos mientras buscas.
 const squitados = new Set();
+let sBuscaN = 0; // número de la última búsqueda lanzada (el aviso «Buscando…» es solo de esa)
 // Búsqueda en el índice (nombres y contenido) con las opciones del buscador; descarta la respuesta si ya se escribió otra cosa.
 async function sideSearch() {
   const q = $('#sideQ').value.trim();
@@ -1079,7 +1080,11 @@ async function sideSearch() {
   const roots = scopeRoots(), scope = JSON.stringify(roots);
   const qs = `q=${encodeURIComponent(q)}&nombre=${+sopt.nombre}&contenido=${+sopt.contenido}&exacto=${+sopt.exacto}`
     + (roots ? '&raices=' + encodeURIComponent(roots.join('|')) : '');
+  // «Buscando…» si tarda más de 150 ms (con un puntito que gira); se quita al llegar la respuesta que vale
+  const yo = ++sBuscaN, aviso = setTimeout(() => { if (yo === sBuscaN) { $('#sinfo').innerHTML = '<span class="sbusca"><i></i>Buscando…</span>'; $('#results').classList.add('sbuscando'); } }, 150);
   const r = await api('/api/buscar?' + qs).catch(e => ({ nombres: [], contenido: [], error: e.message }));
+  clearTimeout(aviso);
+  if (yo === sBuscaN) $('#results').classList.remove('sbuscando');
   if (q !== $('#sideQ').value.trim() || scope !== JSON.stringify(scopeRoots())) return; // ya se escribió o se eligió otra cosa
   const files = new Map(), get = x => files.get(x.ruta) || files.set(x.ruta, { ...x, hits: [], byName: false }).get(x.ruta);
   r.nombres.forEach(x => get(x).byName = true);
@@ -1093,7 +1098,7 @@ async function sideSearch() {
 function drawResults(aviso) {
   const R = $('#results'), C = $('#schips');
   R.innerHTML = C.innerHTML = $('#sinfo').textContent = '';
-  if (!sres) return R.innerHTML = `<p class="sempty">${aviso ? esc(aviso) : 'Escribe para buscar en los nombres y dentro de los archivos de tus proyectos.<br>Varias palabras buscan el trozo seguido («bra de Dios» encuentra «palabra de Dios»). "Entre comillas", la frase exacta.'}</p>`;
+  if (!sres) return R.innerHTML = `<p class="sempty">${aviso ? esc(aviso) : 'Escribe para buscar en los nombres y dentro de los archivos de tus proyectos.<br>Lo escrito se busca como una frase seguida («bra de Dios» encuentra «palabra de Dios»).<br>Varias frases: cada una entre comillas; salen los archivos que tienen todas.'}</p>`;
   const all = sres.files.filter(f => !squitados.has(f.raiz)), n = all.reduce((a, f) => a + f.hits.length, 0);
   if (squitados.size) { // aviso de lo quitado, con «Mostrar» para devolverlo
     const q = document.createElement('p'); q.className = 'squit';

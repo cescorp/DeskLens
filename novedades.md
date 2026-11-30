@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.189 · 2026-11-30 · Buscador: varias frases entre comillas y «Buscando…»
+- Cada frase entre comillas se busca por separado y salen solo los archivos que tienen todas: `"bra de Dios" "brazos"`. Sin comillas, lo escrito es una sola frase seguida.
+- Al pasar el ratón por el cuadro de búsqueda se explica cómo buscar. Mientras busca, sale «Buscando…».
+
 ## v1.188 · 2026-11-30 · Buscador: frases seguidas y más control
 - Varias palabras buscan el trozo seguido, aunque estén incompletas: «bra de Dios» encuentra «palabra de Dios» (y ya no «brazos» o «DECIR» sueltos).
 - «En:» trae arriba «Todo» (marca o quita todos) y «Solo» el proyecto del archivo abierto. Clic derecho en un proyecto de los resultados: quitarlo (sigue fuera mientras busques), buscar solo ahí o no buscar más ahí.

@@ -3143,8 +3143,19 @@ def search(q, limit=60, nombre=True, contenido=True, exacto=False, raices=None):
     """Por nombre (todas las palabras) y/o por contenido (FTS5; "frases" entre comillas).
     Sin «exacto», da igual mayúsculas y tildes; con «exacto» (Aa) cada palabra debe aparecer tal cual se escribió.
     Varias palabras sin comillas: el trozo seguido (search_frase). raices: proyectos donde buscar (y «sueltos»); None = en todos."""
-    if '"' not in q and len(q.split()) > 1 and plain_words(q):
-        return search_frase(q, limit, nombre, contenido, exacto, raices)
+    # Contenido (aprobado 2026-11-30, una sola forma): sin comillas, todo lo escrito es UNA frase seguida; cada "…" es
+    # otra frase, y el archivo tiene que tenerlas TODAS (3 de 3), cada una seguida. Nombres: como siempre, todas las
+    # palabras en cualquier orden («arca .md»). Una sola palabra suelta: como antes (palabra o principio de palabra).
+    frases = [p.strip() for p in re.findall(r'"([^"]+)"', q) if plain_words(p)]
+    resto = re.sub(r'"[^"]*"', " ", q).strip()
+    if resto and plain_words(resto):
+        frases.append(resto)
+    if contenido and (len(frases) > 1 or (frases and len(frases[0].split()) > 1)):
+        por = [search_frase(f, limit * 4, False, True, exacto, raices)["contenido"] for f in frases]
+        todas = set.intersection(*[{x["ruta"] for x in h} for h in por])  # archivos con todas las frases
+        content = [x for h in por for x in h if x["ruta"] in todas][:limit * len(frases)]
+        nombres = search(q.replace('"', " "), limit, True, False, exacto, raices)["nombres"] if nombre else []
+        return {"nombres": nombres, "contenido": content}
     phrases = [p for p in re.findall(r'"([^"]+)"', q) if plain_words(p)]
     rest = re.sub(r'"[^"]*"', " ", q)
     words = plain_words(rest)

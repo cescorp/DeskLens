@@ -120,6 +120,11 @@ body.foldP:not(.tfilt) #projects,body.foldP #tfilt,body.foldL #loose{display:non
 .stog button:hover{color:var(--ink);background:var(--hover)}
 .stog svg{width:14px;height:14px}
 .stog button.sborrar{font-size:12px;font-weight:400}
+/* «Buscando…»: puntito que gira y los resultados de antes, atenuados */
+.sbusca{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:500}
+.sbusca i{width:11px;height:11px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:sgira .7s linear infinite}
+@keyframes sgira{to{transform:rotate(360deg)}}
+#results.sbuscando{opacity:.45;transition:opacity .2s}
 .squit{margin:2px 8px 6px;font-size:12px;color:var(--muted)}.squit button{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline}
 .sidesearch input{padding-right:104px}
 .stog button.on{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
