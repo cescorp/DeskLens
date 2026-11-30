@@ -9,3 +9,4 @@ Normas estables del proyecto, una por línea.
 - Cada atajo de teclado nuevo (o cambiado) se apunta en la lista `KEYS` de `index.html`, que es la pestaña «⌨ Accesos por teclado» de ⚙ Ajustes.
 - Nunca pasar `extraKeys` a un CodeMirror sin sumar `CodeMirror.defaults.extraKeys`: lo reemplaza entero y se pierden los atajos de VS Code.
 - Todo clic responde al instante: la ventana marca lo elegido (y ⏳ si tarda) antes de esperar al servidor; si falla, vuelve a como estaba y avisa. Las llamadas que no dependen entre sí van en paralelo (en el servidor y en la ventana).
+- Al terminar una tarea, cuando el usuario confirma que está al 100 %, actualizar la bitácora (`bitacora.md`) con lo hecho, por qué y lo que queda pendiente.
