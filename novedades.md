@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.190 · 2026-11-30 · Buscador mucho más rápido con varias palabras
+- Buscar una frase («on request», «palabra de Dios») vuelve a ser casi instantáneo: de unos 10 s a menos de medio segundo en un índice grande.
+- Los nombres de archivo siguen la misma regla: `function.php` encuentra `CSSFunction.php` pero ya no `functionsList.php`; con comillas, cada `"trozo"` tiene que estar en el nombre.
+
 ## v1.189 · 2026-11-30 · Buscador: varias frases entre comillas y «Buscando…»
 - Cada frase entre comillas se busca por separado y salen solo los archivos que tienen todas: `"bra de Dios" "brazos"`. Sin comillas, lo escrito es una sola frase seguida.
 - Al pasar el ratón por el cuadro de búsqueda se explica cómo buscar. Mientras busca, sale «Buscando…».

@@ -551,7 +551,10 @@ assert.deepStrictEqual(findRefs('Ver 1 Samuel 4:4 y 1 Samuel 8:5, 20; Deuteronom
     # varias frases entre comillas: el archivo debe tenerlas todas (cada una seguida)
     assert {x["nombre"] for x in desklens.search('"arca de" "los filisteos"')["contenido"]} == {"notas arca.md"}
     assert not desklens.search('"arca de" "los egipcios"')["contenido"]  # 1 de 2: no
-    assert [x["nombre"] for x in desklens.search("arca .md")["nombres"]] == ["notas arca.md"]
+    # nombres con la misma regla (2026-11-30): el trozo seguido, también con signos
+    assert [x["nombre"] for x in desklens.search("arca.md")["nombres"]] == ["notas arca.md"]
+    assert [x["nombre"] for x in desklens.search("as arca")["nombres"]] == ["notas arca.md"]
+    assert not desklens.search("arca .md")["nombres"] and not desklens.search("notas.md")["nombres"]
     assert desklens.search('"de los filisteos"')["contenido"] and not desklens.search('"filisteos de los"')["contenido"]
     assert any(x["nombre"] == ".env" for x in desklens.search("CLAVE")["contenido"])  # local: también lo sensible
     # 📄 solo nombre · ≡ solo contenido · Aa exacto (mayúsculas y tildes tal cual)

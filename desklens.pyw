@@ -3087,6 +3087,9 @@ def search_scope(raices):
     return "(" + " or ".join(conds) + ")" if conds else "0", roots + loose
 
 
+_TILDES = {"a": "[aáàäâã]", "e": "[eéèëê]", "i": "[iíìïî]", "o": "[oóòöôõ]", "u": "[uúùüû]", "n": "[nñ]", "c": "[cç]"}
+
+
 def _pliega(t):
     """Minúsculas y sin tildes, carácter a carácter (misma longitud: las posiciones sirven en el texto original)."""
     return "".join(unicodedata.normalize("NFD", ch)[0].lower() if ch else ch for ch in t)
@@ -3098,16 +3101,17 @@ def search_frase(q, limit=60, nombre=True, contenido=True, exacto=False, raices=
     finales de palabra: da los candidatos con lo que sí puede (las de en medio enteras y la última como prefijo, o la
     primera si solo hay dos y la última es muy corta) y la frase se comprueba en el texto, con su fragmento marcado."""
     ws = q.split()
-    pat = r"\w*" + r"\s+".join(re.escape(w) for w in ws) + r"\w*"
-    rx = re.compile(pat) if exacto else re.compile(_pliega(pat))
-    hay = (lambda t: rx.search(t)) if exacto else (lambda t: rx.search(_pliega(t)))
+    # sin Aa, frase_rx hace que cada letra acepte sus tildes y mayúsculas (va en C sobre el texto tal cual; plegar el
+    # texto en Python, carácter a carácter, tardaba 10 s con «on request» en un índice grande)
+    # sin «\w*» delante (hacía la búsqueda unas 4 veces más lenta): el principio de la palabra se amplía a mano después
+    hay = frase_rx(q, exacto).search
     scope, scope_args = search_scope(raices)
     pw = [plain_words(w) for w in ws]
-    medio = [p[0] for p in pw[1:-1] if p]
-    ult = pw[-1][-1] if pw[-1] else ""
+    toks = plain_words(q)  # «function.php» son dos: function, php (el punto no cuenta para FTS)
+    medio, ult = toks[1:-1], toks[-1] if toks else ""
     terms = [f'"{w}"' for w in medio if len(w) > 1] + ([f"{ult}*"] if len(ult) > 1 else [])
-    if not terms and pw[0]:
-        terms = [f"{pw[0][-1]}*"]  # «xx yy» muy cortas: al menos algo para que FTS acote
+    if not terms and toks:
+        terms = [f"{toks[0]}*"]  # «xx yy» muy cortas: al menos algo para que FTS acote
     c = idx_conn()
     try:
         names = []
@@ -3116,17 +3120,27 @@ def search_frase(q, limit=60, nombre=True, contenido=True, exacto=False, raices=
                               scope_args + [f"%{(pw[-1] or [''])[-1]}%", limit * 20]).fetchall()
             names = [n for n in filas if hay(n[1])][:limit]
         content = []
+        def tandas():  # candidatos de 400 en 400, solo mientras falten resultados (hasta 4.000 páginas o 1 s)
+            t0 = time.time()
+            for off in range(0, 4000, 400):
+                if off and time.time() - t0 > 1:
+                    return
+                try:
+                    fs = c.execute("select docs.path, docs.page, docs.body, files.name, files.root from docs join files on files.path = docs.path "
+                                   f"where docs match ? and {scope} order by rank limit 400 offset ?", [" AND ".join(terms), *scope_args, off]).fetchall()
+                except sqlite3.OperationalError:
+                    return
+                yield from fs
+                if len(fs) < 400:
+                    return
         if contenido and terms:
-            try:
-                filas = c.execute("select docs.path, docs.page, docs.body, files.name, files.root from docs join files on files.path = docs.path "
-                                  f"where docs match ? and {scope} order by rank limit ?", [" AND ".join(terms), *scope_args, limit * 8]).fetchall()
-            except sqlite3.OperationalError:
-                filas = []
-            for p, pg, body, n, r in filas:
+            for p, pg, body, n, r in tandas():
                 m = hay(body or "")
                 if not m:
                     continue
                 a, b = m.span()
+                while a > 0 and (body[a - 1].isalnum() or body[a - 1] == "_"):
+                    a -= 1  # «bra de Dios» → marca «palabra de Dios» entera
                 ini = body.rfind(" ", 0, max(0, a - 70)) + 1 if a > 70 else 0
                 fin = body.find(" ", min(len(body), b + 70)); fin = len(body) if fin < 0 else fin
                 frag = ("…" if ini else "") + body[ini:a] + "[[" + body[a:b] + "]]" + body[b:fin] + ("…" if fin < len(body) else "")
@@ -3139,6 +3153,29 @@ def search_frase(q, limit=60, nombre=True, contenido=True, exacto=False, raices=
             "contenido": [{"ruta": p, "pagina": pg, "fragmento": s, "nombre": n, "raiz": r} for p, pg, s, n, r in content]}
 
 
+def frase_rx(f, exacto=False):
+    """La expresión de una frase: palabras seguidas (espacios = cualquier espacio), la última puede seguir («Dio» →
+    «Dios»); sin Aa, cada letra acepta sus tildes y mayúsculas. El principio de la primera palabra lo amplía quien la usa."""
+    flex = lambda w: "".join(_TILDES.get(ch, re.escape(ch)) for ch in _pliega(w))
+    pat = r"\s+".join((re.escape(w) if exacto else flex(w)) for w in f.split()) + r"\w*"
+    return re.compile(pat) if exacto else re.compile(pat, re.IGNORECASE)
+
+
+def search_nombres(frases, limit=60, exacto=False, raices=None):
+    """Archivos cuyo nombre contiene cada frase, seguida (la misma regla que el contenido). Candidatos por SQL con la
+    palabra más larga de cada frase; la frase se comprueba después."""
+    scope, scope_args = search_scope(raices)
+    rxs = [frase_rx(f, exacto) for f in frases]
+    largas = [max(plain_words(f), key=len) for f in frases]
+    c = idx_conn()
+    try:
+        filas = c.execute(f"select path, name, root from files where {scope} and " + " and ".join("plain like ?" for _ in largas)
+                          + " order by length(name) limit ?", scope_args + [f"%{w}%" for w in largas] + [limit * 20]).fetchall()
+    finally:
+        c.close()
+    return [{"ruta": p, "nombre": n, "raiz": r} for p, n, r in filas if all(x.search(n) for x in rxs)][:limit]
+
+
 def search(q, limit=60, nombre=True, contenido=True, exacto=False, raices=None):
     """Por nombre (todas las palabras) y/o por contenido (FTS5; "frases" entre comillas).
     Sin «exacto», da igual mayúsculas y tildes; con «exacto» (Aa) cada palabra debe aparecer tal cual se escribió.
@@ -3146,16 +3183,19 @@ def search(q, limit=60, nombre=True, contenido=True, exacto=False, raices=None):
     # Contenido (aprobado 2026-11-30, una sola forma): sin comillas, todo lo escrito es UNA frase seguida; cada "…" es
     # otra frase, y el archivo tiene que tenerlas TODAS (3 de 3), cada una seguida. Nombres: como siempre, todas las
     # palabras en cualquier orden («arca .md»). Una sola palabra suelta: como antes (palabra o principio de palabra).
+    # Nombres de archivo, igual (2026-11-30): «function.php» → CSSFunction.php sí, functionsList.php no. Una sola
+    # palabra sin signos («salv»): como antes, en el nombre o en el contenido (palabra o principio de palabra).
     frases = [p.strip() for p in re.findall(r'"([^"]+)"', q) if plain_words(p)]
     resto = re.sub(r'"[^"]*"', " ", q).strip()
     if resto and plain_words(resto):
         frases.append(resto)
-    if contenido and (len(frases) > 1 or (frases and len(frases[0].split()) > 1)):
-        por = [search_frase(f, limit * 4, False, True, exacto, raices)["contenido"] for f in frases]
-        todas = set.intersection(*[{x["ruta"] for x in h} for h in por])  # archivos con todas las frases
-        content = [x for h in por for x in h if x["ruta"] in todas][:limit * len(frases)]
-        nombres = search(q.replace('"', " "), limit, True, False, exacto, raices)["nombres"] if nombre else []
-        return {"nombres": nombres, "contenido": content}
+    if frases and not (len(frases) == 1 and re.fullmatch(r"\w+", frases[0])):
+        content = []
+        if contenido:  # varias frases: más candidatos de cada una (luego se cruzan); una sola: los de siempre
+            por = [search_frase(f, limit * 4 if len(frases) > 1 else limit, False, True, exacto, raices)["contenido"] for f in frases]
+            todas = set.intersection(*[{x["ruta"] for x in h} for h in por])  # archivos con todas las frases
+            content = [x for h in por for x in h if x["ruta"] in todas][:limit * len(frases)]
+        return {"nombres": search_nombres(frases, limit, exacto, raices) if nombre else [], "contenido": content}
     phrases = [p for p in re.findall(r'"([^"]+)"', q) if plain_words(p)]
     rest = re.sub(r'"[^"]*"', " ", q)
     words = plain_words(rest)
