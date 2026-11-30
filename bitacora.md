@@ -1,6 +1,34 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-30 · 🔁 Traspaso: estado al cierre para seguir con otra IA
+Complementa el traspaso del 2026-11-29 (justo debajo de las entradas de hoy) y los del 22 y 24: todo sigue valiendo.
+**Estado de git.**
+- Rama **`privado`** en `ee6c8b2`, solo en este PC y **nunca se sube**. Árbol limpio. `publico` no se tocó.
+- Commits desde el traspaso anterior (`c9c1ada`), de esta sesión y de la de «Paso A» a la vez:
+  - `0c70b1d` · Árbol del proyecto: arrastrar carpetas entre partes; las etapas de Entornos solo se reordenan entre ellas y conservan su etiqueta (v1.179).
+  - `2c3b094` / `8dae95d` / `12528c1` · Pestañas: marcar varias, «Agrupar pestañas» con tabla, clic derecho en submenús (v1.180–182, otra sesión).
+  - `cb37691` · Alt+Z también en el código en lectura (`codeWrap`); posición por archivo en `localStorage` «desklens.cursor» (`posStore/posGet/posSave`: cursor `l,c`, línea arriba `t`, desplazamiento `sy`); grupo automático de proyecto solo con 3+ pestañas (`GRUPO_MIN`) (v1.183–184).
+  - `c360085` · Flujo y Red: la misma carpeta en dos sitios ya no se confunde (v1.185, otra sesión).
+  - `4cbac31` · Enlaces del Markdown dentro de DeskLens (nada fuera: web → pestaña web) y ⋮ › 🔗 Revisar enlaces (`/api/md/web`, con `certifi`) (v1.186).
+  - `ee6c8b2` · Barra de pestañas opción A: nombre a 24 con extensión (`tabCorto`), activa a la vista, ‹ › ▾ ＋ ⫼ ▯ fijos; archivo de la pestaña marcado en el árbol del proyecto (`revelarEnArbol`) (v1.187).
+- Pruebas: `test_desklens.py` y `test_organizador.py` en OK tras el último cambio.
+
+**Decisiones del usuario hoy (respetarlas).**
+- Enlaces de las notas: **solo dentro de DeskLens**, sin opción de abrir fuera.
+- Pestañas: opción **A** (una fila con desplazamiento), **24** caracteres, extensión siempre visible.
+- Grupo automático del proyecto: desde **3** pestañas suyas.
+- Lo que se recuerda por archivo vale para **todos** los de texto y las vistas en lectura (no el HTML en marco, ni el PDF, que ya recuerda su página).
+
+**Repaso de atajos de texto (pedido por el usuario):** con teclas reales (CDP) en la copia aislada funcionan todos los del editor de `KEYS › Editor`; solo fallaba Alt+Z en lectura (arreglado). Ctrl+Shift+[ / ] no se puede mandar con la herramienta (keyCode 0): se probó con un evento con keyCode 219/221.
+
+**Avisos.**
+- Copia aislada de esta sesión: `scratchpad/servidor_ia.py` (proyecto «Prueba IA») o `servidor_ob.py` (el mismo con el vault de prueba como proyecto), puerto `8797`; datos en `…\scratchpad\datos-ia`. Arrancarla de nuevo (se paró al terminar).
+- En este Python `urlopen` a HTTPS falla con la lista de certificados de Windows («unable to get local issuer certificate»); usar `certifi`.
+- `ui/js/09-pestanas.js` está entero con LF en la carpeta (git lo normaliza); el resto de `ui/js` va con CRLF.
+- Un `//` en mitad de una línea editada se come el resto de la línea: pasar siempre `node --check`.
+
+**Lo que sigue** (lo elige el usuario; dibujar antes y esperar su «ok»): `## Pendientes › ▶ Próximos pasos detallados` → **B** · responsive teléfono, **C** · trabajo en red, **D** · fallo `gitStatsDraw`; además 10 · respaldo de BD y 12 · buscador global. Idea sin pedir aún: que la IA lleve siempre al proyecto al abrir.
 ## 2026-11-30 · Barra de pestañas (opción A) y archivo marcado en el árbol del proyecto
 `09-pestanas.js › renderTabs`: `#tabs` ya no se desplaza entero; dentro, `.tabsrol` (pestañas y etiquetas de grupo, `position:relative`, sin barra visible, rueda vertical → lateral) y fuera, fijos: ▯ a la izquierda y `.tabsfijos` (‹ › solo si no caben, ▾ `tabsLista` con `openMenu({search})`, ＋, dividir, panel derecho). La activa se desplaza a la vista en un `requestAnimationFrame` (sin mover si ya se ve). `tabCorto`: `TAB_MAX` = 24, corte por el centro (60 % delante) con la extensión entera; título = nombre + ruta. CSS en `04-pestanas.css`.
 `organizador.js › revelarEnArbol(r)`: desde `orgTabActiva` (si la pestaña es del proyecto) y 600 ms después de dibujar el árbol; abre con `abrirCarpeta` la carpeta más honda del camino que siga cerrada, hasta llegar a la fila, que lleva `.oactivo` y `scrollIntoView({block:'nearest'})`. Probado en copia aislada: 9 pestañas (la activa a la vista, fijos visibles, ▾), `ya.txt` dentro de `mat1` plegada → marcada. Ojo al editar: un comentario `//` en mitad de una línea se come el resto (pasó aquí; `node --check` lo cazó).
