@@ -81,12 +81,7 @@ function drawSearchToggles() {
     Object.assign(tog('nombre', '', 'Buscar en el nombre del archivo', 'contenido'), { innerHTML: svg('file') }),
     Object.assign(tog('contenido', '', 'Buscar dentro de los archivos', 'nombre'), { innerHTML: svg('lines') }));
   $('#sideQ').placeholder = sopt.nombre && sopt.contenido ? 'Buscar…' : sopt.nombre ? 'Nombre…' : 'Contenido…';
-  $('#sideQ').title = 'Cómo se busca dentro de los archivos:\n'
-    + '• palabra de Dios → esa frase seguida, aunque esté incompleta por los extremos: «bra de Dios» encuentra «palabra de Dios»\n'
-    + '• "bra de Dios" "brazos" → varias frases, cada una entre comillas: salen solo los archivos que tienen TODAS\n'
-    + '• una sola palabra → esa palabra o las que empiezan así («salv» → salvación)\n'
-    + 'Los nombres de archivo: todas las palabras, en cualquier orden. Sin mayúsculas ni tildes, salvo con Aa.\n'
-    + 'Esc o ✕: borrar.';
+  $('#sideQ').title = 'Busca la frase seguida · "frase 1" "frase 2": archivos con todas';
 }
 // «En:» dónde busca: en todos los proyectos, en los marcados o en el del archivo abierto (se recuerda).
 const sscope = (() => { try { return { modo: 'todos', lista: [], ...JSON.parse(LS('desklens.buscar.en') || '{}') }; } catch { return { modo: 'todos', lista: [] }; } })();
