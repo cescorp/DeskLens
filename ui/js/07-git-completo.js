@@ -1058,7 +1058,8 @@ function gitInit() {
 addEventListener('keydown', e => { // Ctrl+Shift+F: vista Buscar · Ctrl+Shift+G: vista Git
   if (e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') { // lleva lo que se buscaba con Ctrl+F o lo seleccionado
     e.preventDefault();
-    const fq = $('#fq'), q = (e.target === fq || !$('#find').hidden ? fq.value : selectedText()).trim();
+    // lo seleccionado en la pantalla manda; si no hay nada, lo escrito en Ctrl+F (antes, con Ctrl+F abierto, ganaba siempre este)
+    const fq = $('#fq'), sel = e.target === fq ? '' : String(selectedText() || '').trim(), q = (sel || (!$('#find').hidden || e.target === fq ? fq.value : '')).trim();
     sideView('b', true);
     if (q && !q.includes('\n') && q !== $('#sideQ').value.trim()) { $('#sideQ').value = q; sideSearch(); }
   }
@@ -1066,9 +1067,14 @@ addEventListener('keydown', e => { // Ctrl+Shift+F: vista Buscar · Ctrl+Shift+G
 });
 // Resultados: proyecto › archivo › fragmentos. Un archivo sale una vez aunque coincida por nombre y por contenido.
 let sres = null, sfilt = '', sfold = new Set();
+// proyectos quitados de los resultados con su clic derecho: siguen fuera en las búsquedas siguientes, hasta salir del
+// buscador (sideView los vuelve a poner). No cambian «En:»: es solo para dejar de verlos mientras buscas.
+const squitados = new Set();
 // Búsqueda en el índice (nombres y contenido) con las opciones del buscador; descarta la respuesta si ya se escribió otra cosa.
 async function sideSearch() {
   const q = $('#sideQ').value.trim();
+  const bb = $('#stog .sborrar'); if (bb) bb.hidden = !$('#sideQ').value;
+  if (Array.isArray(scopeRoots()) && !scopeRoots().length) { sres = null; return drawResults('Ningún proyecto marcado en «En:».'); }
   if (!q) { sres = null; return drawResults(); }
   const roots = scopeRoots(), scope = JSON.stringify(roots);
   const qs = `q=${encodeURIComponent(q)}&nombre=${+sopt.nombre}&contenido=${+sopt.contenido}&exacto=${+sopt.exacto}`
@@ -1084,12 +1090,17 @@ async function sideSearch() {
   drawResults();
 }
 // Resultados del buscador lateral agrupados por proyecto, con chips por tipo de archivo para filtrar y el total de coincidencias.
-function drawResults() {
+function drawResults(aviso) {
   const R = $('#results'), C = $('#schips');
   R.innerHTML = C.innerHTML = $('#sinfo').textContent = '';
-  if (!sres) return R.innerHTML = '<p class="sempty">Escribe para buscar en los nombres y dentro de los archivos de tus proyectos.<br>"Entre comillas" busca la frase exacta.</p>';
-  const all = sres.files, n = all.reduce((a, f) => a + f.hits.length, 0);
-  if (!all.length) return R.innerHTML = `<p class="sempty">${esc(sres.error || 'Sin resultados.')}${idxInfo?.fase === 'indexando' ? ' El índice aún se está creando.' : ''}</p>`;
+  if (!sres) return R.innerHTML = `<p class="sempty">${aviso ? esc(aviso) : 'Escribe para buscar en los nombres y dentro de los archivos de tus proyectos.<br>Varias palabras buscan el trozo seguido («bra de Dios» encuentra «palabra de Dios»). "Entre comillas", la frase exacta.'}</p>`;
+  const all = sres.files.filter(f => !squitados.has(f.raiz)), n = all.reduce((a, f) => a + f.hits.length, 0);
+  if (squitados.size) { // aviso de lo quitado, con «Mostrar» para devolverlo
+    const q = document.createElement('p'); q.className = 'squit';
+    q.innerHTML = `${squitados.size} proyecto${squitados.size === 1 ? '' : 's'} quitado${squitados.size === 1 ? '' : 's'} de los resultados · `;
+    const b = button('Mostrar', () => { squitados.clear(); drawResults(); }); b.className = 'link'; b.title = [...squitados].map(projLabel).join('\n'); q.append(b); R.append(q);
+  }
+  if (!all.length) return R.insertAdjacentHTML('beforeend', `<p class="sempty">${esc(sres.error || (sres.files.length ? 'Todo lo encontrado está en proyectos quitados.' : 'Sin resultados.'))}${idxInfo?.fase === 'indexando' ? ' El índice aún se está creando.' : ''}</p>`);
   $('#sinfo').textContent = `${all.length} archivo${all.length === 1 ? '' : 's'}` + (n ? ` · ${n} fragmento${n === 1 ? '' : 's'}` : '');
   // chips por extensión (solo si hay más de un tipo)
   const exts = new Map(); all.forEach(f => { const e = kind(f.nombre).ext || '(sin)'; exts.set(e, (exts.get(e) || 0) + 1); });
@@ -1105,6 +1116,14 @@ function drawResults() {
     const P = document.createElement('div'); P.className = 'sproj' + (sfold.has(raiz) ? ' fold' : '');
     const h = rowEl(projLabel(raiz), list.length, raiz); // el nombre en DeskLens, no el de la carpeta
     h.onclick = () => { foldKey(raiz); P.classList.toggle('fold'); syncFold(); };
+    h.oncontextmenu = e => { // aprobado 2026-11-30
+      e.preventDefault(); e.stopPropagation();
+      const enLista = scopeRoots(), todas = scopeAll().map(a => a[0]);
+      openMenu({ x: e.clientX, y: e.clientY }, [{ head: projLabel(raiz) },
+        ['✕  Quitar de resultados', () => { squitados.add(raiz); drawResults(); }, { title: 'Deja de verse mientras sigas en el buscador; vuelve al salir de él' }],
+        ['◉  Buscar solo en este proyecto', () => setScope('lista', [raiz])],
+        ['☐  No buscar más aquí', () => setScope('lista', (enLista || todas).filter(r => r !== raiz)), { title: 'Lo desmarca en «En:» (se recuerda)', disabled: !todas.includes(raiz) }]]);
+    };
     const K = document.createElement('div'); K.className = 'spk';
     list.forEach(f => K.append(fileResult(f)));
     P.append(h, K); R.append(P);

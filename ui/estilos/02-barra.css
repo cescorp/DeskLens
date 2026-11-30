@@ -119,6 +119,9 @@ body.foldP:not(.tfilt) #projects,body.foldP #tfilt,body.foldL #loose{display:non
 .stog button{width:22px;height:22px;padding:0;display:grid;place-items:center;border:1px solid transparent;border-radius:4px;background:none;color:var(--faint);font:600 11px Inter,sans-serif;cursor:pointer}
 .stog button:hover{color:var(--ink);background:var(--hover)}
 .stog svg{width:14px;height:14px}
+.stog button.sborrar{font-size:12px;font-weight:400}
+.squit{margin:2px 8px 6px;font-size:12px;color:var(--muted)}.squit button{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline}
+.sidesearch input{padding-right:104px}
 .stog button.on{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 /* dos vistas en la barra lateral, como en VS Code: 📁 Explorador · 🔍 Buscar (cada una guarda lo suyo) */
 body:not(.vsearch) :is(#stop,#results),body:not(.vgit) #gitv,body:is(.vsearch,.vgit) :is(#hP,#hL,#projects,#loose,#tfbox,#tfilt){display:none!important}

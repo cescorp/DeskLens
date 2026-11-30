@@ -3087,10 +3087,64 @@ def search_scope(raices):
     return "(" + " or ".join(conds) + ")" if conds else "0", roots + loose
 
 
+def _pliega(t):
+    """Minúsculas y sin tildes, carácter a carácter (misma longitud: las posiciones sirven en el texto original)."""
+    return "".join(unicodedata.normalize("NFD", ch)[0].lower() if ch else ch for ch in t)
+
+
+def search_frase(q, limit=60, nombre=True, contenido=True, exacto=False, raices=None):
+    """Varias palabras sin comillas (aprobado 2026-11-30): el trozo SEGUIDO, aunque la primera palabra sea el final de
+    otra («bra de Dios» → «pala[bra de Dios]») y la última el principio de otra; las de en medio, enteras. FTS5 no busca
+    finales de palabra: da los candidatos con lo que sí puede (las de en medio enteras y la última como prefijo, o la
+    primera si solo hay dos y la última es muy corta) y la frase se comprueba en el texto, con su fragmento marcado."""
+    ws = q.split()
+    pat = r"\w*" + r"\s+".join(re.escape(w) for w in ws) + r"\w*"
+    rx = re.compile(pat) if exacto else re.compile(_pliega(pat))
+    hay = (lambda t: rx.search(t)) if exacto else (lambda t: rx.search(_pliega(t)))
+    scope, scope_args = search_scope(raices)
+    pw = [plain_words(w) for w in ws]
+    medio = [p[0] for p in pw[1:-1] if p]
+    ult = pw[-1][-1] if pw[-1] else ""
+    terms = [f'"{w}"' for w in medio if len(w) > 1] + ([f"{ult}*"] if len(ult) > 1 else [])
+    if not terms and pw[0]:
+        terms = [f"{pw[0][-1]}*"]  # «xx yy» muy cortas: al menos algo para que FTS acote
+    c = idx_conn()
+    try:
+        names = []
+        if nombre:
+            filas = c.execute(f"select path, name, root from files where {scope} and plain like ? order by length(name) limit ?",
+                              scope_args + [f"%{(pw[-1] or [''])[-1]}%", limit * 20]).fetchall()
+            names = [n for n in filas if hay(n[1])][:limit]
+        content = []
+        if contenido and terms:
+            try:
+                filas = c.execute("select docs.path, docs.page, docs.body, files.name, files.root from docs join files on files.path = docs.path "
+                                  f"where docs match ? and {scope} order by rank limit ?", [" AND ".join(terms), *scope_args, limit * 8]).fetchall()
+            except sqlite3.OperationalError:
+                filas = []
+            for p, pg, body, n, r in filas:
+                m = hay(body or "")
+                if not m:
+                    continue
+                a, b = m.span()
+                ini = body.rfind(" ", 0, max(0, a - 70)) + 1 if a > 70 else 0
+                fin = body.find(" ", min(len(body), b + 70)); fin = len(body) if fin < 0 else fin
+                frag = ("…" if ini else "") + body[ini:a] + "[[" + body[a:b] + "]]" + body[b:fin] + ("…" if fin < len(body) else "")
+                content.append((p, pg, frag, n, r))
+                if len(content) >= limit:
+                    break
+    finally:
+        c.close()
+    return {"nombres": [{"ruta": p, "nombre": n, "raiz": r} for p, n, r in names],
+            "contenido": [{"ruta": p, "pagina": pg, "fragmento": s, "nombre": n, "raiz": r} for p, pg, s, n, r in content]}
+
+
 def search(q, limit=60, nombre=True, contenido=True, exacto=False, raices=None):
     """Por nombre (todas las palabras) y/o por contenido (FTS5; "frases" entre comillas).
     Sin «exacto», da igual mayúsculas y tildes; con «exacto» (Aa) cada palabra debe aparecer tal cual se escribió.
-    raices: proyectos donde buscar (y «sueltos»); None = en todos."""
+    Varias palabras sin comillas: el trozo seguido (search_frase). raices: proyectos donde buscar (y «sueltos»); None = en todos."""
+    if '"' not in q and len(q.split()) > 1 and plain_words(q):
+        return search_frase(q, limit, nombre, contenido, exacto, raices)
     phrases = [p for p in re.findall(r'"([^"]+)"', q) if plain_words(p)]
     rest = re.sub(r'"[^"]*"', " ", q)
     words = plain_words(rest)

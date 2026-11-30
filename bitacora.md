@@ -1,6 +1,11 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-30 · Buscador: frase seguida, «En:» con Todo/Solo, quitar proyectos, ✕ y selección
+`desklens.pyw › search_frase` (`search` la llama con 2+ palabras sin comillas): patrón `\w*w1\s+w2…\s+wN\w*` sobre el texto plegado (`_pliega`: minúsculas y sin tildes con la misma longitud, para marcar en el original) o tal cual con Aa. FTS5 da candidatos con las palabras de en medio enteras y la última como prefijo (`AND` en mayúsculas: en minúsculas es una palabra más y no salía nada); fragmento propio de ±70 caracteres con `[[…]]`. Nombres: misma comprobación. Una palabra y `"` como antes.
+`05-nuevo-buscador.js`: `scopeMenu` con «Todo (n de m)» (todos ↔ ninguno: modo `ninguno`, no busca) y «Solo <proyecto>» arriba; nombres con `tabCorto`. ✕ `.sborrar` en `#stog`. `07-git-completo.js`: `squitados` (Set) filtra `drawResults` con aviso «N quitados · Mostrar»; se vacía en `sideView` al salir del buscador. Clic derecho en el título de un proyecto: quitar, solo aquí, no buscar más aquí (`setScope`). Ctrl+Shift+F: lo seleccionado manda sobre lo escrito en Ctrl+F (antes, con Ctrl+F abierto, ganaba este). Ctrl+F ya tomaba lo seleccionado.
+Probado en copia aislada (`servidor_ob.py` ahora llama a `m.idx_pass()` para tener índice): «bra de Dios», «zos de Dios», «de DIOS es», «xx de Dios», Aa; menú, quitar/Mostrar/salir, ✕, Ctrl+Shift+F y Ctrl+F con teclas reales.
+
 ## 2026-11-30 · 🔁 Traspaso: estado al cierre para seguir con otra IA
 Complementa el traspaso del 2026-11-29 (justo debajo de las entradas de hoy) y los del 22 y 24: todo sigue valiendo.
 **Estado de git.**

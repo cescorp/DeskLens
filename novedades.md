@@ -1,6 +1,11 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.188 · 2026-11-30 · Buscador: frases seguidas y más control
+- Varias palabras buscan el trozo seguido, aunque estén incompletas: «bra de Dios» encuentra «palabra de Dios» (y ya no «brazos» o «DECIR» sueltos).
+- «En:» trae arriba «Todo» (marca o quita todos) y «Solo» el proyecto del archivo abierto. Clic derecho en un proyecto de los resultados: quitarlo (sigue fuera mientras busques), buscar solo ahí o no buscar más ahí.
+- ✕ para borrar lo escrito, y Ctrl+Shift+F se lleva lo que tengas seleccionado aunque Ctrl+F esté abierto.
+
 ## v1.187 · 2026-11-30 · Pestañas más claras
 - Los nombres largos se recortan por el centro a 24 caracteres y la extensión siempre se ve (`guia-paso-00…paracion.md`); el nombre entero, al pasar el ratón.
 - La pestaña activa siempre queda a la vista. ‹ › para moverte cuando no caben, ▾ con la lista de todas (y buscador). ＋, dividir y el panel derecho ya no se esconden.

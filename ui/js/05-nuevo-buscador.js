@@ -58,7 +58,7 @@ async function reveal(path) {
 // ---------- buscador de la barra lateral (índice: nombre y contenido) ----------
 let sideTimer = 0;
 const pdfPage = new Map(); // ruta → página a la que saltar al abrir (resultado de búsqueda en un PDF)
-$('#sideQ').oninput = () => { clearTimeout(sideTimer); sideTimer = setTimeout(sideSearch, 250); };
+$('#sideQ').oninput = () => { const b = $('#stog .sborrar'); if (b) b.hidden = !$('#sideQ').value; clearTimeout(sideTimer); sideTimer = setTimeout(sideSearch, 250); };
 // Aa · 📄 nombre · ≡ contenido (se recuerdan; nombre y contenido nunca se apagan los dos a la vez)
 const sopt = (() => { try { return { nombre: true, contenido: true, exacto: false, ...JSON.parse(localStorage.getItem('desklens.buscar')) }; } catch { return { nombre: true, contenido: true, exacto: false }; } })();
 // Botones Aa (exacto), 📄 nombre y ≡ contenido del buscador lateral; nombre y contenido nunca quedan los dos apagados.
@@ -75,7 +75,9 @@ function drawSearchToggles() {
     b.setAttribute('aria-pressed', sopt[key]);
     return b;
   };
-  T.append(tog('exacto', 'Aa', 'Mayúsculas y tildes exactas'),
+  const borrar = button('✕', () => { $('#sideQ').value = ''; sideSearch(); $('#sideQ').focus(); });
+  borrar.title = 'Borrar lo escrito (Esc)'; borrar.className = 'sborrar'; borrar.hidden = !$('#sideQ').value;
+  T.append(borrar, tog('exacto', 'Aa', 'Mayúsculas y tildes exactas'),
     Object.assign(tog('nombre', '', 'Buscar en el nombre del archivo', 'contenido'), { innerHTML: svg('file') }),
     Object.assign(tog('contenido', '', 'Buscar dentro de los archivos', 'nombre'), { innerHTML: svg('lines') }));
   $('#sideQ').placeholder = sopt.nombre && sopt.contenido ? 'Buscar…' : sopt.nombre ? 'Nombre…' : 'Contenido…';
@@ -85,43 +87,50 @@ const sscope = (() => { try { return { modo: 'todos', lista: [], ...JSON.parse(L
 const scopeAll = () => [...(side?.proyectos || []).map(p => [p.ruta, p.nombre + (p.lugar ? ` · ${p.lugar}` : '')]), ['sueltos', 'Archivos sueltos']];
 const scopeName = r => scopeAll().find(a => a[0] === r)?.[1] || r;
 // Raíces que se envían al servidor; null = en todo. Un proyecto quitado de DeskLens deja de contar.
+// [] = ninguno marcado (con «Todo» se puede quitar todo; no se busca hasta marcar alguno)
 function scopeRoots() {
   if (sscope.modo === 'actual') return !cur || isVirtual(cur) ? null : [side?.proyectos.find(p => under(cur, p.ruta))?.ruta || 'sueltos'];
+  if (sscope.modo === 'ninguno') return [];
   const ok = sscope.lista.filter(r => scopeAll().some(a => a[0] === r));
   return sscope.modo === 'lista' && ok.length ? ok : null;
 }
+const proyActual = () => !cur || isVirtual(cur) ? null : side?.proyectos.find(p => under(cur, p.ruta))?.ruta || 'sueltos';
 function drawScope() {
   const B = $('#sScope'), r = scopeRoots();
-  B.textContent = sscope.modo === 'actual' ? 'Archivo abierto' + (r ? ' · ' + scopeName(r[0]) : '')
-    : !r ? 'Todos los proyectos' : r.length === 1 ? scopeName(r[0]) : `${r.length} proyectos`;
-  B.classList.toggle('on', !!r); B.title = 'Dónde se busca: ' + B.textContent;
+  B.textContent = sscope.modo === 'actual' ? 'Solo ' + (r ? tabCorto(scopeName(r[0])) : 'el del archivo abierto')
+    : !r ? 'Todos los proyectos' : !r.length ? 'Ningún proyecto' : r.length === 1 ? tabCorto(scopeName(r[0])) : `${r.length} proyectos`;
+  B.classList.toggle('on', !!r); B.title = 'Dónde se busca: ' + (r?.length === 1 ? scopeName(r[0]) : B.textContent);
 }
 function setScope(modo, lista = []) {
   if (modo === 'lista' && lista.length === scopeAll().length) modo = 'todos'; // marcados todos = «Todos»
+  if (modo === 'lista' && !lista.length) modo = 'ninguno';
   Object.assign(sscope, { modo, lista: modo === 'lista' ? lista : [] });
   LS('desklens.buscar.en', JSON.stringify(sscope)); drawScope(); sideSearch();
 }
-// Menú de «En:»: casillas por proyecto (el menú sigue abierto), «solo» deja ese, y las dos opciones de arriba y abajo.
+// Menú de «En:» (aprobado 2026-11-30): arriba «Todo» (marca o quita todos) y «Solo <proyecto del archivo abierto>»;
+// debajo, una casilla por proyecto (el menú sigue abierto) con «solo» al lado. Nombres a 24 caracteres (entero en el título).
 function scopeMenu(anchor) {
   const all = scopeAll(), rows = [];
   const marked = () => new Set(scopeRoots() || all.map(a => a[0]));
-  const refresh = () => { const m = marked(); rows.forEach(([r, b]) => b.textContent = (m.has(r) ? '☑ ' : '☐ ') + scopeName(r)); };
+  const todoTxt = () => { const n = marked().size; return `${n === all.length ? '☑' : n ? '▣' : '☐'} Todo   (${n} de ${all.length})`; };
+  const refresh = () => { const m = marked(); rows.forEach(([r, b]) => b.textContent = (m.has(r) ? '☑ ' : '☐ ') + tabCorto(scopeName(r))); todo.textContent = todoTxt(); };
   const items = all.map(([r]) => {
     const el = document.createElement('div'); el.className = 'vrow';
-    const b = button('', () => {
-      const m = marked(); m.has(r) ? m.delete(r) : m.add(r);
-      if (!m.size) return; // siempre queda al menos uno
-      setScope('lista', [...m]); refresh();
-    });
-    b.title = 'Marcar o desmarcar';
+    const b = button('', () => { const m = marked(); m.has(r) ? m.delete(r) : m.add(r); setScope('lista', [...m]); refresh(); });
+    b.title = scopeName(r) + ' · marcar o desmarcar';
     const solo = button('solo', () => { closeMenu(); setScope('lista', [r]); });
     solo.className = 'vexp'; solo.title = 'Buscar solo aquí';
     el.append(b, solo); rows.push([r, b]);
     return { el, btn: b };
   });
-  openMenu(anchor, [['☑ Todos los proyectos', () => setScope('todos')], '-', ...items, '-',
-    [(sscope.modo === 'actual' ? '◉ ' : '○ ') + 'Solo el proyecto del archivo abierto', () => setScope('actual'),
-      { title: 'La búsqueda sigue al archivo que tengas abierto' }]]);
+  const tEl = document.createElement('div'); tEl.className = 'vrow';
+  const todo = button('', () => { setScope(marked().size === all.length ? 'ninguno' : 'todos'); refresh(); });
+  todo.title = 'Marcar todos o quitar todos'; tEl.append(todo);
+  const pa = proyActual(), soloEl = document.createElement('div'); soloEl.className = 'vrow';
+  const soloB = button((sscope.modo === 'actual' ? '◉ ' : '○ ') + 'Solo ' + (pa ? tabCorto(scopeName(pa)) : 'el proyecto del archivo abierto'), () => { closeMenu(); setScope('actual'); });
+  Object.assign(soloB, { disabled: !pa, title: pa ? `Solo en «${scopeName(pa)}»; sigue al archivo que tengas abierto` : 'Abre un archivo de un proyecto' });
+  soloEl.append(soloB);
+  openMenu(anchor, [{ el: tEl, btn: todo }, { el: soloEl, btn: soloB }, '-', ...items]);
   refresh();
 }
 $('#sScope').onclick = e => { e.stopPropagation(); scopeMenu(e.currentTarget); };
@@ -134,10 +143,11 @@ function sideView(v, keep) {
   // desde la pantalla completa de Git: ⎇ vuelve al panel (y se recuerda); otra vista solo la cierra por ahora
   if (gitFullOn()) { gitFullClose(v !== 'g'); if (v === 'g') return; }
   const B = document.body.classList, hidden = B.contains('noside'), now = B.contains('vsearch') ? 'b' : B.contains('vgit') ? 'g' : 'e';
+  if (now === 'b' && (v !== 'b' || !hidden && !keep)) squitados.clear(); // se sale del buscador: vuelven los proyectos quitados
   if (!hidden && v === now && !keep) return toggleSide();
   if (hidden) toggleSide();
   B.toggle('vsearch', v === 'b'); B.toggle('vgit', v === 'g'); LS('desklens.vista', v === 'e' ? '' : v);
-  if (v === 'b') { $('#sideQ').focus(); $('#sideQ').select(); if (!sres) sideSearch(); }
+  if (v === 'b') { $('#sideQ').focus(); $('#sideQ').select(); if (!sres) sideSearch(); else drawResults(); } // vuelven los quitados
   else if (v === 'g') gitEnter();
   else reveal(cur);
 }
