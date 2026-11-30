@@ -1703,9 +1703,26 @@
     abierto: () => !!O.adm?.info.abierto,
     alternar() { const pI = root.querySelector('.oadm #pI'), f = fichaAdm(); if (!pI || !f) return; pI.hidden ? infoMostrar(f, pI, selPanelDer()) : infoAlternar(f, pI, null, false); },
   };
+  // La pestaña que se ve, marcada en el árbol del proyecto (aprobado 2026-11-30): se abren las carpetas del camino que
+  // estén plegadas y la fila se desplaza hasta verse (sin mover si ya se ve). Lo de fuera del proyecto no marca nada.
+  async function revelarEnArbol(r) {
+    const T = root.querySelector('#aTree'); if (!T || !r) return;
+    T.querySelectorAll('.onodo.oactivo').forEach(n => n.classList.remove('oactivo'));
+    const lo = r.toLowerCase(), dentro = x => lo === x.toLowerCase() || lo.startsWith(x.toLowerCase() + '\\') || lo.startsWith(x.toLowerCase() + '/');
+    const nodos = () => [...T.querySelectorAll('.onodo[data-ruta]')];
+    for (let i = 0; i < 40; i++) {
+      const exacto = nodos().find(n => n.dataset.ruta.toLowerCase() === lo);
+      if (exacto) { exacto.classList.add('oactivo'); exacto.scrollIntoView({ block: 'nearest' }); return; }
+      // la carpeta más honda que contiene el archivo y aún está cerrada: se abre y se vuelve a mirar
+      const padres = nodos().filter(n => n.dataset.dir && dentro(n.dataset.ruta) && n.dataset.ruta.toLowerCase() !== lo).sort((a, b) => b.dataset.ruta.length - a.dataset.ruta.length);
+      const p = padres[0]; if (!p || O.adm.abiertas.has(p.dataset.ruta) && p.parentElement.querySelector('.ocont')?.children.length) return;
+      await abrirCarpeta(p, T, O.adm.abiertas.has(p.dataset.ruta));
+    }
+  }
   window.orgTabActiva = r => {
     if (!O.adm || r === O.adm.tabVista) return; // solo cuando cambia la pestaña (renderTabs se llama por más cosas)
     O.adm.tabVista = r;
+    if (tabDelProyecto(r)) revelarEnArbol(r);
     const pI = root.querySelector('.oadm #pI'), f = fichaAdm();
     if (!pI || pI.hidden || !f || !window.orgPanelDer.activo() || !tabDelProyecto(r) || O.adm.info.sel?.ruta === r) return;
     infoMostrar(f, pI, { tipo: 'archivo', ruta: r });
@@ -1838,6 +1855,7 @@
         <div class="ohijos">${cs.map(c => `<div class="orama">${fila(donde.get(c.ancla), `<div class="ohijos ocont" data-de="${esc(c.ruta)}"></div>`)}</div>`).join('')}</div></div>`).join('')}</div>`)}</div>`;
     }
     marcarUltimos(T);
+    setTimeout(() => revelarEnArbol(O.adm?.tabVista), 600); // tras volver a abrir las carpetas que dejaste abiertas
     T.onmouseover = e => { // el camino hasta la raíz, en color
       const n = e.target.closest('.onodo');
       T.querySelectorAll('.ocamino').forEach(x => x.classList.remove('ocamino'));

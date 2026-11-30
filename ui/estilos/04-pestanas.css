@@ -94,6 +94,13 @@ body.split .pane:not(.on) #view{opacity:.92}
 .tab.ing.on{background:linear-gradient(var(--g),var(--g)) bottom/100% 2px no-repeat,var(--paper)}
 .gdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:-1px}
 #tabs button.ic{width:26px;height:26px;margin:0 0 3px 2px}
+/* opción A (2026-11-30): solo las pestañas se desplazan; ▯ ‹ › ▾ ＋ ⫼ ▯ quedan fijos a los lados */
+#tabs{overflow:hidden}
+#tabs .tabsrol{position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;gap:2px;overflow-x:auto;scrollbar-width:none}
+#tabs .tabsrol::-webkit-scrollbar{display:none}
+#tabs .tabsrol .tab{max-width:none;flex:none}
+#tabs .tabsfijos{display:flex;align-items:flex-end;flex:none;padding-left:4px;border-left:1px solid var(--line);margin-left:2px}
+#tabs .tabnav{font-size:15px;line-height:1;color:var(--muted)}#tabs .tabnav:disabled{opacity:.3}
 /* cabecera del archivo: ← → migas ⋮ */
 #bar{display:flex;gap:2px;align-items:center;padding:4px 8px;background:var(--paper);min-height:40px;flex-wrap:wrap}
 #symbar{flex-basis:100%;display:flex;align-items:center;gap:1px;overflow-x:auto;white-space:nowrap;font-size:12px;margin-top:3px;padding-top:3px;border-top:1px solid var(--line)}

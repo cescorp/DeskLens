@@ -1,6 +1,11 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.187 · 2026-11-30 · Pestañas más claras
+- Los nombres largos se recortan por el centro a 24 caracteres y la extensión siempre se ve (`guia-paso-00…paracion.md`); el nombre entero, al pasar el ratón.
+- La pestaña activa siempre queda a la vista. ‹ › para moverte cuando no caben, ▾ con la lista de todas (y buscador). ＋, dividir y el panel derecho ya no se esconden.
+- Dentro de un proyecto, el archivo de la pestaña se marca en su árbol (se abren sus carpetas si hace falta).
+
 ## v1.186 · 2026-11-30 · Los enlaces de tus notas se abren en DeskLens, y puedes revisarlos
 - En un .md, un enlace a otro archivo (`[Paso 0](paso-00.md)`) lo abre en una pestaña de DeskLens, y `#sección` baja a ese título. Las páginas web también se abren dentro de DeskLens. Un enlace a un archivo que no existe sale en gris.
 - ⋮ › 🔗 Revisar enlaces: una tabla con cada enlace de la nota y si funciona (archivo, nota, sección o web: 200, 404, dominio que no existe…). Clic en una fila para abrirlo.

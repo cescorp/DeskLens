@@ -203,6 +203,7 @@ body.orgfull.orgadm #panes{display:grid!important;height:100%} /* el visor de De
 .ophead{padding:8px 10px 3px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .onodo{display:flex;align-items:center;gap:5px;padding:2px 8px;cursor:pointer;white-space:nowrap;min-width:0}
 .onodo:hover{background:var(--hover)}
+.onodo.oactivo{background:color-mix(in srgb,var(--accent) 15%,transparent);box-shadow:inset 2px 0 var(--accent)} /* la pestaña que se ve */
 .onodo .otw{width:12px;flex:none;color:var(--muted);font-size:11px}
 .onodo .onom{overflow:hidden;text-overflow:ellipsis}
 .onodo.raiz{padding-left:10px;font-weight:500}

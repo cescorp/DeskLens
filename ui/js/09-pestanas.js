@@ -472,8 +472,29 @@ addEventListener('keydown', e => {
 }, true);
 // Barra de pestañas del lado activo: nombre (con ● si hay cambios), cerrar, menú del archivo, arrastrar para
 // reordenar, al chat o al otro lado, y los botones de barra lateral, dividir y panel de IA en los extremos.
+// Nombre de pestaña de 24 caracteres como mucho, recortado por el centro y con la extensión siempre a la vista
+// («guia-paso-0…aracion.md»); el nombre entero, en el título. Aprobado 2026-11-30 (opción A).
+const TAB_MAX = 24;
+function tabCorto(name) {
+  const s = [...name]; if (s.length <= TAB_MAX) return name;
+  const m = name.match(/^(.+?)(\.[^.\s]{1,8})$/), ext = m ? [...m[2]] : [], base = m ? [...m[1]] : s;
+  const cabe = TAB_MAX - ext.length - 1, ini = Math.ceil(cabe * .6);
+  return base.slice(0, ini).join('') + '…' + base.slice(base.length - (cabe - ini)).join('') + ext.join('');
+}
+// ▾ Todas las pestañas del lado: nombre entero y carpeta; la activa marcada; con buscador
+function tabsLista(anchor) {
+  const r = anchor.getBoundingClientRect();
+  openMenu({ x: Math.max(8, r.right - 320), y: r.bottom }, [{ head: `Pestañas abiertas (${tabs.length})` },
+    ...tabs.map(p => { const n = tabName(p), carp = isVirtual(p) ? '' : crumbParts(p).slice(0, -1).join(' › ');
+      return [(p === cur ? '● ' : '　') + n, () => openTab(p), { title: p, html: `${p === cur ? '<b>● ' : '<span style="opacity:.0">●</span> '}${esc(n)}${p === cur ? '</b>' : ''}${carp ? ` <small style="color:var(--faint)">${esc(carp)}</small>` : ''}` }]; })], { search: true });
+}
+// La barra de pestañas (aprobado 2026-11-30, opción A): una fila que se desplaza (.tabsrol) con las pestañas y las
+// etiquetas de grupo; fuera de ella, siempre a la vista, ▯ a la izquierda y ‹ › ▾ ＋ ⫼ ▯ a la derecha. La activa se
+// desplaza sola hasta verse. ‹ › solo salen si no caben todas; ▾ lista todas con un buscador.
 function renderTabs() {
-  const T = $('#tabs'); T.innerHTML = '';
+  const T0 = $('#tabs'), antes = T0.querySelector('.tabsrol')?.scrollLeft || 0; T0.innerHTML = '';
+  const T = Object.assign(document.createElement('div'), { className: 'tabsrol' }); T0.append(T); T.scrollLeft = antes;
+  T.onwheel = e => { if (e.deltaY && !e.shiftKey) { e.preventDefault(); T.scrollLeft += e.deltaY; } }; // rueda: de lado
   window.orgTabActiva?.(cur); // el ⓘ del proyecto sigue a la pestaña que se ve
   if (groupOrder()) persist();
   let lastG = null;
@@ -482,10 +503,10 @@ function renderTabs() {
     if (g && g !== lastG) T.append(groupChip(g, gi, T)); // la etiqueta, delante de la primera del grupo
     lastG = g;
     if (gi?.plegado) continue;
-    const name = tabName(p), el = document.createElement('div');
+    const name = tabCorto(tabName(p)), el = document.createElement('div');
     el.className = 'tab' + (p === cur ? ' on' : '') + (p === previewTab ? ' pre' : '') + (g ? ' ing' : '') + (tMarcaLado === active && tMarca.has(p) ? ' marc' : ''); el.dataset.path = p;
     if (g) el.style.setProperty('--g', gi.color);
-    el.title = p + (p === previewTab ? '\nVista previa: doble clic para fijarla' : '');
+    el.title = tabName(p) + '\n' + p + (p === previewTab ? '\nVista previa: doble clic para fijarla' : '');
     el.innerHTML = `<span></span><b title="Cerrar">✕</b>`;
     const e = edits.get(p);
     setName(el.firstChild, name, true, kind(name).lock ? '🔒 ' : '', e && isDirty(e) ? ' ●' : '');
@@ -547,14 +568,30 @@ function renderTabs() {
     ['🌐  Pestaña web', () => webOpen('')],
     '-',
     ['📁  Añadir proyecto o archivos…', openExplorer, { title: 'Una carpeta como proyecto, o archivos sueltos' }]]));
-  T.append(plus);
+  // fijos a la derecha: ‹ › (si no caben) · ▾ todas las pestañas · ＋ · dividir · panel derecho
+  const fijos = Object.assign(document.createElement('div'), { className: 'tabsfijos' });
+  const izq = Object.assign(document.createElement('button'), { className: 'ic tabnav', textContent: '‹', title: 'Pestañas a la izquierda' });
+  const der = Object.assign(document.createElement('button'), { className: 'ic tabnav', textContent: '›', title: 'Pestañas a la derecha' });
+  izq.onclick = () => T.scrollBy({ left: -T.clientWidth * .7, behavior: 'smooth' }); der.onclick = () => T.scrollBy({ left: T.clientWidth * .7, behavior: 'smooth' });
+  const lista = Object.assign(document.createElement('button'), { className: 'ic tabnav', textContent: '▾', title: `Todas las pestañas (${tabs.length})` });
+  lista.onclick = e => { e.stopPropagation(); tabsLista(lista); };
+  fijos.append(izq, der, lista, plus);
+  T0.append(fijos);
+  const navs = () => { const hay = T.scrollWidth > T.clientWidth + 2; izq.hidden = der.hidden = !hay; izq.disabled = T.scrollLeft <= 1; der.disabled = T.scrollLeft + T.clientWidth >= T.scrollWidth - 1; };
+  T.onscroll = navs; new ResizeObserver(navs).observe(T);
   // conmutadores de paneles en los extremos, siempre visibles (como en VS Code / Obsidian)
   // con la vista dividida: barra lateral a la izquierda del primer lado; dividir/juntar e IA a la derecha del último
   const side = window.orgPanelIzq?.activo() ? window.orgPanelIzq.oculto() : document.body.classList.contains('noside'), ia = document.body.classList.contains('ia');
   const first = active === 0, last = active === panes.length - 1;
-  if (first) T.prepend(iconBtn('panelLeft', (side ? 'Mostrar' : 'Ocultar') + (window.orgPanelIzq?.activo() ? ' el árbol del proyecto' : ' barra lateral') + ' (Ctrl+B)', togglePanelIzq));
-  T.append(Object.assign(document.createElement('span'), { style: 'flex:1' }));
-  if (last) T.append(iconBtn(panes[1] ? 'unsplit' : 'split', panes[1] ? 'Juntar en un solo lado (Ctrl+\\)' : 'Dividir: dos pestañas lado a lado (Ctrl+\\)',
+  if (first) T0.prepend(iconBtn('panelLeft', (side ? 'Mostrar' : 'Ocultar') + (window.orgPanelIzq?.activo() ? ' el árbol del proyecto' : ' barra lateral') + ' (Ctrl+B)', togglePanelIzq));
+  // la activa, a la vista (sin mover si ya se ve); después, ‹ › según quepan
+  requestAnimationFrame(() => {
+    const on = T.querySelector('.tab.on');
+    // .tabsrol es relative: offsetLeft cuenta desde ella
+    if (on) { const a = on.offsetLeft, b = a + on.offsetWidth; if (a < T.scrollLeft + 8) T.scrollLeft = a - 24; else if (b > T.scrollLeft + T.clientWidth - 8) T.scrollLeft = b - T.clientWidth + 24; }
+    navs();
+  });
+  if (last) fijos.append(iconBtn(panes[1] ? 'unsplit' : 'split', panes[1] ? 'Juntar en un solo lado (Ctrl+\\)' : 'Dividir: dos pestañas lado a lado (Ctrl+\\)',
     () => setSplit(!panes[1])), window.orgPanelDer?.activo() // en un proyecto (Contenedor): ⓘ Información; si no, el panel de IA
       ? iconBtn('panelRight', (window.orgPanelDer.abierto() ? 'Ocultar' : 'Mostrar') + ' ⓘ Información (Ctrl+J)', togglePanelDer)
       : iconBtn('panelRight', (ia ? 'Ocultar' : 'Mostrar') + ' panel de IA (Ctrl+J)', () => setIA(!ia)));
