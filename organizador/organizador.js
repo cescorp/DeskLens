@@ -3431,13 +3431,21 @@
       }
       g.innerHTML = trazos.map(([d, op]) => `<path d="${d}" opacity="${op}"/>`).join('');
       g.setAttribute('stroke', color);
-      cy.batch(() => cy.edges('.sub').forEach(e => { // las que dibuja el peine, invisibles; las demás, como siempre
+      // sin cy.batch: si algo fallaba dentro, Cytoscape se quedaba «en lote» y no volvía a pintar los nodos (solo se movía
+      // el peine). Solo se tocan las que cambian.
+      for (const e of cy.edges('.sub').toArray()) { // las que dibuja el peine, invisibles; las demás, como siempre
         const ya = e.scratch('_peine'), toca = enPeine.has(e);
         if (toca && !ya) { e.style('line-opacity', 0); e.scratch('_peine', true); }
         else if (!toca && ya) { e.removeStyle('line-opacity'); e.scratch('_peine', false); }
-      }));
+      }
     };
-    const luego = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(pintar); };
+    const seguro = () => { // un fallo del peine no deja la pizarra rota: se quita el peine y vuelven las líneas rectas
+      try { pintar(); } catch (err) {
+        console.warn('peine', err); cy.off('viewport position add remove class', luego); svg.remove();
+        try { cy.edges('.sub').forEach(e => { if (e.scratch('_peine')) { e.removeStyle('line-opacity'); e.scratch('_peine', false); } }); } catch {}
+      }
+    };
+    const luego = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(seguro); };
     cy.on('viewport position add remove class', luego); luego();
   }
   // ☐ en Flujo y Red: los pendientes unidos a una carpeta, con su número (clic: a la pestaña ☑ Pendientes)

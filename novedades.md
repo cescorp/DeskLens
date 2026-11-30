@@ -1,6 +1,9 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.192 · 2026-11-30 · Flujo: el peine ya no deja la pizarra sin nodos
+- En otra PC, al desplegar en Flujo los nodos desaparecían y al moverte solo se movían las rayas. Arreglado: si el peine falla, se quita solo y vuelven las líneas rectas.
+
 ## v1.191 · 2026-11-30 · Flujo: lo desplegado cuelga en «peine»
 - En Flujo, lo que despliegas de una carpeta cuelga de un tronco por la izquierda, con una raya por fila, como el árbol del explorador. Ninguna línea pasa por encima de un nodo.
 - Si arrastras un nodo fuera de su fila, su línea vuelve a ser recta. Red no cambia.
