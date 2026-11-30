@@ -1,6 +1,12 @@
 # Bitácora de DeskLens
 Entradas nuevas arriba. Formato: `## AAAA-MM-DD · título` + 2–4 líneas (qué, por qué, pendiente).
 
+## 2026-11-30 · Comparador: buscar el cambio e historia de una línea (v1.193)
+- `git_pickaxe` (`/api/git/buscar`): `git log --follow -G <texto escapado> -p -U0`; por commit cuenta líneas +/− con el texto y la 1.ª línea. Con `-S` no salía el commit que solo cambia la línea (el texto aparece las mismas veces).
+- `line_history_git(…, desde, rel_desde)`: con una columna en un commit viejo, la línea se busca en ese commit y `git log -L` arranca de él (antes solo en HEAD → «sin commit»).
+- `04-comparar-versiones.js`: pestaña 🔍 en el panel izquierdo + botón en la cabecera; `goTo` pone [versión anterior, commit(, disco)] y `focusLine` centra la línea con el texto (si se quitó, en la izquierda); clic derecho en las columnas; `pairHover` marca la misma altura en las otras columnas (`connect:'align'`); `keepTop` se toma al empezar `build()` (al volver a colocar la columna vieja su scroll pasa a 0); `coverGutterNextToScrollbar` + fondo del filler.
+- Probado en la copia aislada (repo con 3 commits sobre una línea).
+
 ## 2026-11-30 · Flujo: el peine congelaba Cytoscape (v1.192)
 - Síntoma (otra PC): tras desplegar, nodos invisibles y al desplazar solo se movía el SVG del peine. Causa probable: una excepción dentro de `cy.batch()` en `peineCapa` dejaba a Cytoscape en lote y sin repintar. Arreglo: sin `cy.batch`, y `seguro()` envuelve `pintar()`: ante un error lo registra (`console.warn('peine')`), quita el SVG y devuelve las líneas. No se reprodujo aquí: si vuelve a pasar, mirar la consola.
 

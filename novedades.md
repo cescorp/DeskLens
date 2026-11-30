@@ -1,6 +1,13 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.193 · 2026-11-30 · Comparar versiones: buscar el cambio e historia de una línea
+- Nuevo «🔍 Buscar el cambio» arriba: escribes un texto de la línea que buscas y salen los commits que la metieron, la cambiaron o la quitaron. Clic en uno: a la izquierda la versión de antes, a la derecha ese commit, ya en esa línea.
+- Clic derecho en cualquier línea: «📜 Historia de esta línea» (cada commit que la cambió), buscar su texto o copiarla.
+- Al pasar el ratón por una línea se marca también su pareja en la otra columna.
+- Al cambiar de versión en los combos te quedas en la misma línea, sin volver arriba.
+- Ya no asoman números de línea junto a la barra de desplazamiento de abajo.
+
 ## v1.192 · 2026-11-30 · Flujo: el peine ya no deja la pizarra sin nodos
 - En otra PC, al desplegar en Flujo los nodos desaparecían y al moverte solo se movían las rayas. Arreglado: si el peine falla, se quita solo y vuelven las líneas rectas.
 

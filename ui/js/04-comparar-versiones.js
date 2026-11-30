@@ -66,6 +66,7 @@ async function compareDialog(path, carry = null) {
   const org = carry?.origin, orgName = org?.path.split(/[\\/]/).pop();
   d.innerHTML = `<header>${org ? `<button class="small" data-back title="Volver al archivo con el que abriste el comparador:\n${esc(org.path)}">← ${esc(orgName)}</button>` : ''}
       <b>Comparar versiones · ${esc(name)}</b><span class="ok">${log.commits.length} commit${log.commits.length === 1 ? '' : 's'} · ${esc(log.rel)}</span>
+      <button class="small" data-busca title="¿Qué commit metió o quitó una línea? Escribe un texto de esa línea (o clic derecho en una línea: su historia)">🔍 Buscar el cambio</button>
       <span class="seg"><button data-c="2">2 columnas</button><button data-c="3">3 columnas</button></span><button class="ic" data-x title="Cerrar (Esc)">✕</button></header>
     <div class="cheads"></div><div class="cbody"></div>
     <footer><button data-n="-1" title="Cambio anterior (Alt+↑)">↑</button><button data-n="1" title="Cambio siguiente (Alt+↓)">↓</button><span class="ok" id="cinfo"></span>
@@ -74,6 +75,8 @@ async function compareDialog(path, carry = null) {
       <label class="ok" title="Raya del color de cada autor y, al pasar el ratón por una línea, quién la escribió y cuándo"><input type="checkbox" id="cblame"> Autores</label>
       <span class="ok cleg"><i class="del"></i> quitado <i class="add"></i> añadido</span></footer>`;
   d.querySelector('[data-x]').onclick = () => d.close();
+  d.querySelector('[data-busca]').onclick = () => { tab = 'buscar'; const b = d.querySelector('.cbody'); if (!listShown) { listShown = true; listUi(); }
+    b.querySelector('.ctabs [data-t=buscar]')?.click(); b.querySelector('.ctab[data-t=buscar] input')?.focus(); };
   d.querySelector('[data-back]')?.addEventListener('click', () => compareDialog(org.path, org.carry));
   d.querySelector('.seg').onclick = e => { const n = +e.target.dataset.c; if (n && n !== cols) setCols(n); };
   let chunks = [], curChunk = -1, jumpTo = () => {}, ro = null, buildSeq = 0;
@@ -102,6 +105,8 @@ async function compareDialog(path, carry = null) {
   blameUi();
 
   async function build() {
+    // la línea de arriba, antes de tocar nada (al volver a colocar la columna vieja, su scroll vuelve a 0)
+    if (mv && !focusAfter) keepTop = mv.editor().lineAtHeight(mv.editor().getScrollInfo().top + 2, 'local'); // la línea de arriba
     d.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', +b.dataset.c === cols));
     const H = d.querySelector('.cheads'), body = d.querySelector('.cbody');
     H.replaceChildren(...pick.slice(0, cols).map((v, i) => {
@@ -124,16 +129,17 @@ async function compareDialog(path, carry = null) {
     catch (e) { loading.textContent = '⚠️ ' + e.message; keepMerge?.classList.remove('stale'); return; }
     if (!d.open || seq !== buildSeq) return; // mientras cargaba se eligió otra cosa
     H.querySelectorAll('.cpick').forEach((b, i) => { const v = pick[i]; if (v?.missing) { b.classList.add('missing'); b.textContent = v.label + ' · no existe en esta versión ▾'; } });
-    body.innerHTML = `<nav class="clist"><div class="ctabs"><button data-t="cambios">Cambios <span></span></button><button data-t="archivos">Archivos <span></span></button></div>
+    body.innerHTML = `<nav class="clist"><div class="ctabs"><button data-t="cambios">Cambios <span></span></button><button data-t="archivos">Archivos <span></span></button><button data-t="buscar" title="Buscar el cambio: qué commit metió o quitó una línea">🔍</button></div>
         <section class="ctab" data-t="cambios"><input type="search" placeholder="Filtrar cambios…" aria-label="Filtrar cambios"><div class="cl"></div></section>
-        <section class="ctab" data-t="archivos"><input type="search" placeholder="Filtrar archivos…" aria-label="Filtrar archivos"><div class="cl"></div><p class="csum"></p></section></nav>
+        <section class="ctab" data-t="archivos"><input type="search" placeholder="Filtrar archivos…" aria-label="Filtrar archivos"><div class="cl"></div><p class="csum"></p></section>
+        <section class="ctab" data-t="buscar"><input type="search" placeholder="Texto de la línea que buscas… (Intro)" aria-label="Buscar el cambio"><div class="cl"></div></section></nav>
       <div class="cmerge"></div><div class="cmap" title="Mapa de cambios: clic o arrastra para ir"><i class="cview"></i></div>`;
     const info = CodeMirror.findModeByFileName(name), dark = isDark();
     // 2 columnas: izquierda (origLeft) | derecha (value) · 3: izquierda | centro (value) | derecha (orig)
     body.querySelector('.cmerge').classList.add('fresh'); // aparece con un fundido corto
     mv = CodeMirror.MergeView(body.querySelector('.cmerge'), { value: texts[1], origLeft: texts[0], orig: cols === 3 ? texts[2] : null,
       gutters: ['cm-blame', 'CodeMirror-linenumbers'], // hueco de la raya de autores reservado: no empuja el texto al llegar
-      lineNumbers: true, readOnly: true, revertButtons: false, highlightDifferences: true, connect: 'align', lineWrapping: wrapOn(),
+      lineNumbers: true, coverGutterNextToScrollbar: true, readOnly: true, revertButtons: false, highlightDifferences: true, connect: 'align', lineWrapping: wrapOn(),
       collapseIdentical: hide ? 3 : false, mode: info?.mime || info?.mimes?.[0], theme: dark ? 'material-darker' : 'default' });
     if (info) CodeMirror.autoLoadMode(mv.editor(), info.mode);
     const panes = [mv.leftOriginal(), mv.editor(), mv.rightOriginal?.()].filter(Boolean);
@@ -142,6 +148,103 @@ async function compareDialog(path, carry = null) {
     changesUi(body);
     filesUi(body);
     resizers(body, panes);
+    searchUi(body, panes);
+    pairHover(panes);
+    if (focusAfter) { const f = focusAfter; focusAfter = null; keepTop = null; focusLine(panes, f); }
+    else if (keepTop != null) { const E = mv.editor(); E.scrollTo(null, E.heightAtLine(Math.min(keepTop, E.lineCount() - 1), 'local')); keepTop = null; }
+  }
+  // ---- 🔍 Buscar el cambio (git log -S) y 📜 historia de una línea (git log -L): resultados en la pestaña 🔍 ----
+  let keepTop = null, focusAfter = null, found = null; // found: { titulo, filas: [{ hash, linea, texto, mas, menos, nota }] }
+  const vacio = { id: 'vacio', label: '∅ Antes de existir', title: 'El archivo aún no existía', get: async () => '' };
+  function goTo(hash, linea, needle) { // izquierda: la versión anterior del archivo; derecha (o centro): ese commit
+    const k = log.commits.findIndex(c => c.hash === hash), after = vers.find(v => v.id === hash);
+    if (!after) return flash('Ese commit no está en la lista de versiones de este archivo');
+    const before = vers.find(v => v.id === log.commits[k + 1]?.hash) || vacio;
+    pick = cols === 2 ? [before, after] : [before, after, now];
+    focusAfter = { linea, needle }; build();
+  }
+  function focusLine(panes, { linea, needle }) { // baja a la línea con el texto (la más cercana a «linea») y la resalta
+    const near = cm => { let best = -1; if (!needle) return linea ? Math.min(linea - 1, cm.lineCount() - 1) : -1;
+      for (let l = 0; l < cm.lineCount(); l++) if (cm.getLine(l).includes(needle) && (best < 0 || Math.abs(l - (linea - 1)) < Math.abs(best - (linea - 1)))) best = l;
+      return best; };
+    for (const cm of [panes[1], panes[0]]) {
+      const l = near(cm); if (l < 0) continue;
+      cm.scrollTo(null, cm.heightAtLine(l, 'local') - cm.getScrollInfo().clientHeight / 2 + 20);
+      cm.addLineClass(l, 'background', 'cm-flash'); setTimeout(() => cm.removeLineClass(l, 'background', 'cm-flash'), 1300);
+      return;
+    }
+  }
+  function searchUi(body, panes) {
+    const box = body.querySelector('.ctab[data-t=buscar]'), L = box.querySelector('.cl'), q = box.querySelector('input');
+    const draw = () => {
+      if (!found) { L.innerHTML = '<p class="ok">Escribe un texto que esté (o estuvo) en la línea y pulsa Intro: salen los commits que la metieron o la quitaron.<br><br>O clic derecho en una línea de las columnas → 📜 Historia de esta línea.</p>'; return; }
+      L.replaceChildren(Object.assign(document.createElement('div'), { className: 'fgroup', textContent: found.titulo }));
+      if (found.aviso || !found.filas.length) return L.append(Object.assign(document.createElement('p'), { className: 'ok', textContent: found.aviso || 'Ningún commit.' }));
+      for (const f of found.filas) {
+        const c = log.commits.find(x => x.hash === f.hash), a = document.createElement('a');
+        a.className = 'chg ' + (f.mas && f.menos ? 'mod' : f.menos ? 'del' : 'add');
+        a.innerHTML = `<b></b><span></span><em></em><code></code>`;
+        a.querySelector('span').textContent = c ? `${fmtWhen(c.ts)} · ${msgParts(c.mensaje)[0]}` : f.hash.slice(0, 7);
+        a.querySelector('em').textContent = f.nota;
+        a.querySelector('code').textContent = f.texto || '';
+        a.title = c ? `${c.corto} · ${c.autor} · ${c.fecha}\n${c.mensaje}\n\nClic: comparar este commit con la versión anterior` : f.hash;
+        a.onclick = () => { L.querySelector('.chg.cur')?.classList.remove('cur'); a.classList.add('cur'); goTo(f.hash, f.linea, f.needle); };
+        L.append(a);
+      }
+    };
+    q.value = found?.q || '';
+    q.onkeydown = async e => {
+      if (e.key !== 'Enter' || !q.value.trim()) return;
+      const t = q.value; found = { q: t, titulo: `🔍 «${t}»`, filas: [] }; L.innerHTML = '<p class="ok">Buscando en los commits…</p>';
+      let r; try { r = await api(`/api/git/buscar?ruta=${encodeURIComponent(path)}&texto=${encodeURIComponent(t)}`); }
+      catch (err) { found.aviso = '⚠️ ' + err.message; return draw(); }
+      found.filas = r.commits.map(x => ({ hash: x.hash, linea: x.linea, needle: t, texto: '',
+        mas: x.mas, menos: x.menos, nota: x.mas && x.menos ? 'cambiada' : x.menos ? `quitada −${x.menos}` : `añadida +${x.mas}` }));
+      if (!found.filas.length) found.aviso = 'Ningún commit metió ni quitó una línea con ese texto (mayúsculas y espacios cuentan).';
+      if (box.isConnected) draw();
+    };
+    // clic derecho en una línea de cualquier columna
+    panes.forEach((cm, i) => cm.getWrapperElement().addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const ln = cm.coordsChar({ left: e.clientX, top: e.clientY }, 'window').line, t = cm.getLine(ln) ?? '';
+      openMenu({ x: e.clientX, y: e.clientY }, [{ head: `Línea ${ln + 1}` },
+        ['📜  Historia de esta línea', () => lineHist(cm, ln, pick[i]), { title: 'Cada commit que cambió esta línea, del más reciente al más viejo' }],
+        ...(t.trim() ? [['🔍  Buscar el cambio de este texto', () => { found = null; showBuscar(); const i = d.querySelector('.ctab[data-t=buscar] input'); i.value = t.trim(); i.onkeydown({ key: 'Enter' }); }]] : []),
+        '-', ['⧉  Copiar la línea', () => copyText(t, 'Línea copiada')]]);
+    }));
+    draw();
+  }
+  const showBuscar = () => { tab = 'buscar'; if (!listShown) { listShown = true; listUi(); } d.querySelector('.ctabs [data-t=buscar]')?.click(); };
+  async function lineHist(cm, ln, v) { // v: la versión de esa columna (un commit: su historia va de él hacia atrás)
+    showBuscar();
+    const L = d.querySelector('.ctab[data-t=buscar] .cl'), corto = (cm.getLine(ln) || '').trim();
+    found = { q: '', titulo: `📜 Línea ${ln + 1}: ${corto.slice(0, 60) || '(vacía)'}`, filas: [] }; L.innerHTML = '<p class="ok">Buscando su historia…</p>';
+    let r; try { r = await api('/api/hist/linea', { ruta: path, texto: cm.getValue(), linea: ln + 1, fuente: 'git',
+      ...(v?.c ? { desde: v.id, rel_desde: v.c.ruta } : /^[0-9a-f]{40}$/.test(v?.id) ? { desde: v.id, rel_desde: log.rel } : {}) }); }
+    catch (err) { r = { versiones: [], error: err.message }; }
+    if (r.error) found.aviso = '⚠️ ' + r.error;
+    else if (r.sin_commit) found.aviso = 'Esta línea no está en el último commit: aún no tiene historia en git (elige «Disco» o un commit reciente en esa columna).';
+    found.filas = (r.versiones || []).map(v => {
+      const first = (v.texto || '').split('\n').find(x => x.trim()) || '';
+      return { hash: v.hash, linea: v.linea, needle: first.trim() || null, texto: first.trim() || (v.antes != null ? '(se quitó)' : ''),
+        mas: 1, menos: v.antes != null ? 1 : 0, nota: v.antes == null ? 'creada' : 'cambiada' };
+    });
+    const box = d.querySelector('.ctab[data-t=buscar]');
+    if (box) searchUi(d.querySelector('.cbody'), []); // vuelve a pintar la lista (sin volver a poner los clics derechos)
+  }
+  // ---- al pasar el ratón por una línea, se marca también su pareja en las otras columnas (misma altura: van alineadas) ----
+  function pairHover(panes) {
+    let marks = [], raf = 0;
+    const clear = () => { marks.forEach(([cm, l]) => cm.removeLineClass(l, 'background', 'cm-pair')); marks = []; };
+    panes.forEach(cm => {
+      const W = cm.getWrapperElement();
+      W.addEventListener('mousemove', e => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+        clear();
+        for (const o of panes) { const r = o.getWrapperElement().getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom) continue;
+          const l = o.lineAtHeight(e.clientY, 'window'); const cc = l >= 0 && l < o.lineCount() && o.charCoords({ line: l, ch: 0 }, 'window'); if (cc && e.clientY >= cc.top - 1 && e.clientY <= cc.bottom + 1) { o.addLineClass(l, 'background', 'cm-pair'); marks.push([o, l]); } }
+      }); });
+      W.addEventListener('mouseleave', () => { cancelAnimationFrame(raf); clear(); });
+    });
   }
   // ---- pestañas del panel izquierdo: Cambios | Archivos (los que tocó el commit de cada columna) ----
   let tab = carry?.tab || 'cambios'; // al pasar de archivo se sigue en la misma pestaña

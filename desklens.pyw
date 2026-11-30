@@ -2434,21 +2434,25 @@ def line_history_disk(path, texto, linea):
     return out
 
 
-def line_history_git(path, texto, linea):
+def line_history_git(path, texto, linea, desde=None, rel_desde=None):
     """Commits que tocaron una línea (⎇ Commits de git), con git log -L. La línea del editor se busca primero en el
     archivo del último commit (puede haberse movido con cambios sin commit); si no está allí, no tiene commits aún.
+    desde/rel_desde: el texto es el de ese commit (columna del comparador) y la historia va de él hacia atrás.
     Cada versión: hash, fecha, autor, mensaje, ruta en ese commit (sigue renombres), línea, texto y el de antes."""
     p = Path(path).resolve()
     repo = git_root(p.parent)
     if not repo:
         return {"git": False, "versiones": []}
     rel = str(p.relative_to(repo)).replace("\\", "/")
-    head = git_run(repo, "-c", "core.quotePath=false", "show", f"HEAD:{rel}")
+    base = "HEAD"
+    if desde and re.fullmatch(r"[0-9a-f]{4,40}", desde):
+        base, rel = desde, (rel_desde or rel)
+    head = git_run(repo, "-c", "core.quotePath=false", "show", f"{base}:{rel}")
     j = line_map(texto.replace("\r\n", "\n").split("\n"), head.replace("\r\n", "\n").split("\n"), linea - 1) if head else None
     if j is None:
         return {"git": True, "versiones": [], "sin_commit": True}
     out = git_run(repo, "-c", "core.quotePath=false", "log", "-n", "200", "--no-color", f"-L{j + 1},{j + 1}:{rel}",
-                  "--format=\x01%H\x1f%at\x1f%an\x1f%s")  # \x01: git_run hace strip() y \x1e cuenta como espacio
+                  "--format=\x01%H\x1f%at\x1f%an\x1f%s", *([base] if base != "HEAD" else []))  # \x01: git_run hace strip() y \x1e cuenta como espacio
     vers = []
     for chunk in out.split("\x01")[1:]:
         head_line, _, patch = chunk.partition("\n")
@@ -3367,6 +3371,39 @@ def git_log(path):
                 m = re.search(r"(\d+) files? changed", st)
                 by[h.strip()]["n"] = int(m.group(1)) if m else 0  # merge: lo que trajo (contra su 1.er padre, como git_files)
     return {"repositorio": str(repo), "rel": rel, "commits": commits}
+
+
+def git_pickaxe(path, texto):
+    """Commits que añadieron, quitaron o cambiaron una línea con «texto» en este archivo (git log -G con el texto
+    tal cual, sigue renombres; -S no vería una línea cambiada, porque el texto sigue saliendo las mismas veces).
+    Cada uno: hash, mas/menos (líneas con el texto añadidas/quitadas) y linea (la 1.ª añadida, o donde se quitó)."""
+    p = Path(path).resolve()
+    repo = git_root(p.parent)
+    if not repo or not texto.strip():
+        return {"commits": []}
+    rel = str(p.relative_to(repo)).replace("\\", "/")
+    out = git_run(repo, "-c", "core.quotePath=false", "log", "--follow", "-n", "100", "-G", re.sub(r"([.\[\]{}()\\*+?^$|])", r"\\\1", texto), "-p", "-U0", "--no-color",
+                  "--no-ext-diff", "--format=\x01%H", "--", rel)
+    res = []
+    for chunk in out.split("\x01")[1:]:
+        h, _, patch = chunk.partition("\n")
+        mas = menos = 0; linea = None; nueva = vieja = 0
+        for ln in patch.split("\n"):
+            m = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)", ln)
+            if m:
+                vieja, nueva = int(m.group(1)), int(m.group(2)); continue
+            if ln.startswith(("+++", "---")):
+                continue
+            if ln.startswith("+"):
+                if texto in ln:
+                    mas += 1; linea = linea or nueva
+                nueva += 1
+            elif ln.startswith("-"):
+                if texto in ln:
+                    menos += 1; linea = linea or nueva
+                vieja += 1
+        res.append({"hash": h.strip(), "mas": mas, "menos": menos, "linea": linea})
+    return {"commits": res}
 
 
 def git_files(path, commit):
@@ -5061,6 +5098,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(200, git_graph(ruta, q.get("todas") == "1"))
                 except (ValueError, subprocess.TimeoutExpired) as e:
                     return self.send_json(400, {"error": str(e)})
+            if url.path == "/api/git/buscar":  # 🔍 Buscar el cambio (comparador): commits que metieron o quitaron un texto
+                return self.send_json(200, git_pickaxe(ruta, q.get("texto", "")))
             if url.path == "/api/git/archivos":
                 try:
                     return self.send_json(200, git_files(ruta, q.get("hash", "")))
@@ -5341,7 +5380,7 @@ class Handler(BaseHTTPRequestHandler):
                 if url == "/api/hist/linea":  # historial de una línea: fuente «disco» (pasos) o «git» (commits)
                     texto, linea = str(data.get("texto", "")), int(data.get("linea") or 0)
                     if data.get("fuente") == "git":
-                        return self.send_json(200, line_history_git(ruta, texto, linea))
+                        return self.send_json(200, line_history_git(ruta, texto, linea, data.get("desde"), data.get("rel_desde")))
                     return self.send_json(200, {"versiones": line_history_disk(ruta, texto, linea)})
                 if url == "/api/hist/paso":  # texto: llega tal cual; lo demás en base64
                     d = data.get("datos")

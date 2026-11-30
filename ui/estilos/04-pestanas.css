@@ -209,6 +209,8 @@ dialog#dlg.cmp[open]{display:flex}
 .cmap{position:relative;background:var(--side);border-left:1px solid var(--line);cursor:pointer}
 .cmk{position:absolute;left:3px;right:3px;background:var(--c);border-radius:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent)}
 .cview{position:absolute;left:0;right:0;background:rgba(128,128,128,.22);border:1px solid rgba(128,128,128,.45);border-radius:2px;pointer-events:none}
+.cmerge .CodeMirror-gutter-filler{background:var(--paper);border-right:1px solid var(--line)} /* sin números asomando junto a la barra de abajo */
+.cbody .cm-pair{background:color-mix(in srgb,var(--accent) 13%,transparent)}
 .cbody .cm-flash{animation:cmflash 1.3s ease-out}
 @keyframes cmflash{from{background:rgba(124,92,219,.35)}to{background:transparent}}
 /* cada columna ocupa la altura del modal y tiene su propio scroll (el merge sincroniza el de todas) */
