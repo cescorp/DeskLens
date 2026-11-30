@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.191 · 2026-11-30 · Flujo: lo desplegado cuelga en «peine»
+- En Flujo, lo que despliegas de una carpeta cuelga de un tronco por la izquierda, con una raya por fila, como el árbol del explorador. Ninguna línea pasa por encima de un nodo.
+- Si arrastras un nodo fuera de su fila, su línea vuelve a ser recta. Red no cambia.
+
 ## v1.190 · 2026-11-30 · Buscador mucho más rápido con varias palabras
 - Buscar una frase («on request», «palabra de Dios») vuelve a ser casi instantáneo: de unos 10 s a menos de medio segundo en un índice grande.
 - Los nombres de archivo siguen la misma regla: `function.php` encuentra `CSSFunction.php` pero ya no `functionsList.php`; con comillas, cada `"trozo"` tiene que estar en el nombre.

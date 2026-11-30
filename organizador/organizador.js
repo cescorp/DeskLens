@@ -2490,6 +2490,7 @@
     };
     notasCapa(f, cy, lienzos.querySelector('#cyA'), B.querySelector('#pN'), null);
     pendCapa(f, cy, lienzos.querySelector('#cyA'));
+    if (vista === 'flujo') peineCapa(cy, lienzos.querySelector('#cyA'));
     filtroPizarra(f, cy);
     B.querySelector('#pI1').onclick = () => infoAlternar(f, panel, B);
     await desplegarEnLote(f, cy, [...(O.adm.exp[vista] || [])].sort((a, b) => a.length - b.length), false); // lo que dejaste desplegado    if (O.adm.info.abierto) O.adm.info.pest === 'exp' ? explorarEnPanel(f, panel) : infoMostrar(f, panel, O.adm.info.sel || { tipo: 'proyecto' });
@@ -3384,6 +3385,60 @@
     };
     let raf; if (botones.length) cy.on('viewport position', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(colocar); }); colocar();
     if (O.adm.notaAbierta) panelNotas(f, O.adm.notaAbierta, panel);
+  }
+  // Flujo: lo desplegado de una carpeta cuelga en «peine» (aprobado 2026-11-30): un tronco por fuera, a la izquierda de
+  // las filas, y una raya bajo (o sobre) cada fila; así ninguna línea atraviesa un nodo. Se dibuja en un SVG debajo del
+  // lienzo de Cytoscape (los nodos tapan lo que quede detrás) y las líneas de verdad (edge.sub) se vuelven invisibles
+  // pero siguen ahí (clics, foco, plegar). Fila = hijos a la misma altura (±12 px) y del lado de las filas; uno suelto
+  // (arrastrado fuera de su fila) conserva su línea recta, salvo que sea la última fila.
+  function peineCapa(cy, cont) {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), g = document.createElementNS(NS, 'g');
+    svg.classList.add('opeine'); svg.append(g); cont.prepend(svg);
+    const color = getComputedStyle(document.body).getPropertyValue('--faint').trim() || '#999'; // el gris de las líneas de la pizarra
+    let raf;
+    const pintar = () => {
+      if (cy.destroyed()) return;
+      const pan = cy.pan(), z = cy.zoom(); g.setAttribute('transform', `translate(${pan.x},${pan.y}) scale(${z})`);
+      const trazos = [], enPeine = new Set();
+      for (const n of cy.nodes('.abierta').toArray()) {
+        if (!n.visible()) continue;
+        const es = n.outgoers('edge.sub').filter(e => e.target().visible()).toArray(); if (es.length < 2) continue;
+        const p = n.position(), nb = n.boundingBox({ includeLabels: false });
+        const ys = es.map(e => e.target().position().y).sort((a, b) => a - b), dir = ys[ys.length >> 1] < p.y ? -1 : 1;
+        const lado = es.filter(e => (e.target().position().y - p.y) * dir > nb.h / 2);
+        const filas = []; // por altura, de la más cercana a la carpeta a la más lejana
+        for (const e of [...lado].sort((a, b) => (a.target().position().y - b.target().position().y) * -dir)) {
+          const y = e.target().position().y, f = filas.find(x => Math.abs(x.y - y) <= 12);
+          f ? f.es.push(e) : filas.push({ y, es: [e] });
+        }
+        const buenas = filas.filter((f, i) => f.es.length > 1 || i === filas.length - 1 && filas.length > 1);
+        if (!buenas.length) continue;
+        const bbs = buenas.flatMap(f => f.es.map(e => e.target().boundingBox({ includeLabels: false })));
+        const tx = Math.min(nb.x1, ...bbs.map(b => b.x1)) - 14, op = n.hasClass('fuera') ? .15 : 1;
+        let cerca = null, lejos = null;
+        for (const f of buenas) { // la primera es la fila más cercana a la carpeta: su raya llega también encima de ella
+          const kb = f.es.map(e => e.target().boundingBox({ includeLabels: false }));
+          const bus = dir < 0 ? Math.max(...kb.map(b => b.y2)) + 10 : Math.min(...kb.map(b => b.y1)) - 10;
+          if (cerca === null) cerca = bus; lejos = bus;
+          const xs = f.es.map(e => e.target().position().x), fin = Math.max(...xs, cerca === bus ? p.x : -Infinity);
+          let d = `M${tx} ${bus}H${fin}`;
+          f.es.forEach((e, i) => { d += `M${e.target().position().x} ${bus}V${dir < 0 ? kb[i].y2 : kb[i].y1}`; enPeine.add(e); });
+          trazos.push([d, op]);
+        }
+        // de la carpeta sube (o baja) hasta la raya más cercana, y el tronco, por la izquierda, de esa a la más lejana; nada
+        // sale de lado a la altura de la carpeta (ahí están sus hermanas)
+        trazos.push([`M${p.x} ${dir < 0 ? nb.y1 : nb.y2}V${cerca}M${tx} ${cerca}V${lejos}`, op]);
+      }
+      g.innerHTML = trazos.map(([d, op]) => `<path d="${d}" opacity="${op}"/>`).join('');
+      g.setAttribute('stroke', color);
+      cy.batch(() => cy.edges('.sub').forEach(e => { // las que dibuja el peine, invisibles; las demás, como siempre
+        const ya = e.scratch('_peine'), toca = enPeine.has(e);
+        if (toca && !ya) { e.style('line-opacity', 0); e.scratch('_peine', true); }
+        else if (!toca && ya) { e.removeStyle('line-opacity'); e.scratch('_peine', false); }
+      }));
+    };
+    const luego = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(pintar); };
+    cy.on('viewport position add remove class', luego); luego();
   }
   // ☐ en Flujo y Red: los pendientes unidos a una carpeta, con su número (clic: a la pestaña ☑ Pendientes)
   function pendCapa(f, cy, cont) {
