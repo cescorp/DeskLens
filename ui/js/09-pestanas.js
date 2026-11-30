@@ -834,6 +834,7 @@ async function render() {
     menu.push(['Editar', () => wordEdit(path)]);
   }
   if (canPrint(path)) menu.push(['🖨 Imprimir…', () => printDialog(path), { key: 'Ctrl+P' }]);
+  if (MD.has(k.ext) && f.texto != null) menu.push(['🔗 Revisar enlaces', () => mdRevisar(path, edits.get(path)?.text ?? f.texto), { title: 'Si cada enlace de la nota lleva a algo: archivos, notas, secciones y páginas web' }]);
   if (!isUntitled(path)) menu.push(...openWithItems(f.ruta), ['Mostrar en carpeta', () => api('/api/mostrar', { ruta: f.ruta })],
     ['Información', () => infoDialog(f.ruta)], ['Comparar versiones (git)', () => compareDialog(f.ruta)],
     ['Copiar ruta', () => copyText(f.ruta, 'Ruta copiada'), { title: f.ruta }]);

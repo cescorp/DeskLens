@@ -1531,6 +1531,37 @@ def md_enlaces(d, nombres):
     return {n: (r if allowed(r) else None) for n, r in out.items()} | {n: None for n in nombres if n not in out}
 
 
+def md_web(urls):
+    """🔗 Revisar enlaces: ¿responde cada dirección web? Solo la cabecera (HEAD; si el sitio no la admite, GET sin leer
+    el cuerpo), 8 a la vez, 6 s como mucho cada una. Solo se llama al pulsar el botón: abrir una nota no sale a internet."""
+    from concurrent.futures import ThreadPoolExecutor
+    import ssl
+    import urllib.error
+    import urllib.request
+    try:  # en este Python la lista de Windows no basta («unable to get local issuer certificate»); la de certifi sí
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ctx = None
+
+    def una(u):
+        for metodo in ("HEAD", "GET"):
+            try:
+                req = urllib.request.Request(u, method=metodo, headers={"User-Agent": "Mozilla/5.0 (DeskLens)", "Accept": "*/*"})
+                with urllib.request.urlopen(req, timeout=6, context=ctx) as r:
+                    return {"codigo": r.status, "final": r.geturl() if r.geturl() != u else ""}
+            except urllib.error.HTTPError as e:
+                if metodo == "HEAD" and e.code in (403, 405, 501):
+                    continue  # hay sitios que no contestan a HEAD: se prueba con GET
+                return {"codigo": e.code}
+            except Exception as e:  # sin conexión, nombre que no existe, certificado, tiempo agotado…
+                return {"codigo": 0, "error": str(getattr(e, "reason", e))[:120]}
+        return {"codigo": 0, "error": "sin respuesta"}
+    urls = [u for u in dict.fromkeys(str(x) for x in urls) if re.match(r"https?://", u, re.I)][:100]
+    with ThreadPoolExecutor(8) as ex:
+        return dict(zip(urls, ex.map(una, urls)))
+
+
 # ---------- reglas del proyecto y archivos nuevos ----------
 
 def project_of(path):
@@ -5013,6 +5044,8 @@ class Handler(BaseHTTPRequestHandler):
             if not d or not allowed(d):
                 return self.send_json(403, {"error": "prohibido"})
             return self.send_json(200, md_enlaces(d, data.get("nombres", [])))
+        if url == "/api/md/web":  # 🔗 Revisar enlaces: estado de las direcciones web de una nota
+            return self.send_json(200, md_web(data.get("urls", [])))
         if url.startswith("/api/ia/"):  # 🤖 desklens_ia.py (una IA de fuera) y la confirmación de la ventana
             if not org:
                 return self.send_json(503, {"error": "El organizador no se pudo cargar (carpeta organizador/)"})

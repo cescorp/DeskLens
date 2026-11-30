@@ -824,6 +824,62 @@ function recToast(rows) {
   tick(); run();
 }
 
+// 🔗 Revisar enlaces de una nota (⋮ de un .md): tarjeta como la de lo recuperado, con enlace · tipo · estado. Los locales
+// se miran en el disco; los web, solo ahora (cabecera, sin descargar). Clic en una fila: lo abre en DeskLens. Se queda
+// hasta ✕ o un clic fuera (la comprobación web tarda unos segundos).
+async function mdRevisar(path, texto) {
+  $('#recToast')?.remove();
+  const dir = path.replace(/[\\/][^\\/]*$/, ''), tmp = document.createElement('div');
+  tmp.innerHTML = DOMPurify.sanitize(marked.parse(texto));
+  const filas = [], vistos = new Set();
+  const add = (texto, href, tipo) => { const k = tipo + '|' + href; if (vistos.has(k)) return; vistos.add(k); filas.push({ texto: texto.trim() || href, href, tipo }); };
+  tmp.querySelectorAll('a[href]').forEach(a => {
+    const h = a.getAttribute('href').trim();
+    if (h.startsWith('#')) add(a.textContent, h, 'sección');
+    else if (/^https?:\/\//i.test(h)) add(a.textContent, h, 'web');
+    else if (!/^[a-z][\w+.-]*:/i.test(h) || /^[a-z]:[\\/]/i.test(h)) add(a.textContent, h, 'archivo');
+  });
+  for (const m of texto.matchAll(/(!?)\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]*))?\]\]/g)) add(m[3] || m[2], m[2].trim(), m[1] ? 'incrustado' : 'nota');
+  const t = document.createElement('div'); t.id = 'recToast'; t.className = 'rtoast';
+  const nom = path.split(/[\\/]/).pop();
+  t.innerHTML = `<header><b>🔗 Enlaces de ${esc(nom)} (${filas.length})</b><button class="ic" title="Cerrar">✕</button></header>
+    ${filas.length ? `<div style="max-height:min(420px,60vh);overflow:auto"><table><thead><tr><th>Enlace</th><th>Tipo</th><th>Estado</th></tr></thead><tbody>${filas.map((r, i) => `<tr data-i="${i}">
+      <td><span><b>${esc(r.texto.slice(0, 80))}</b><small>${esc((() => { try { return decodeURIComponent(r.href); } catch { return r.href; } })())}</small></span></td><td>${r.tipo}</td><td class="est">…</td></tr>`).join('')}</tbody></table></div>`
+      : '<p style="padding:6px 14px 12px;color:var(--muted)">Esta nota no tiene enlaces.</p>'}
+    <footer><span>Clic en una fila: abrirlo en DeskLens</span></footer>`;
+  document.body.append(t);
+  const away = e => { if (!t.contains(e.target)) close(); };
+  const close = () => { removeEventListener('pointerdown', away, true); t.remove(); };
+  t.querySelector('header button').onclick = close; addEventListener('pointerdown', away, true);
+  const est = (i, cls, txt, ruta) => { const td = t.querySelector(`tr[data-i="${i}"] .est`); if (td) { td.className = 'est ' + cls; td.textContent = txt; } if (ruta !== undefined) filas[i].ruta = ruta; };
+  t.querySelector('tbody')?.addEventListener('click', e => {
+    const tr = e.target.closest('tr'); if (!tr) return; const r = filas[+tr.dataset.i];
+    if (r.tipo === 'web') { close(); openTab('web:' + r.href, true); }
+    else if (r.tipo === 'sección') { close(); const pg = $('#view .page'); if (pg) irSeccion(pg, r.href.slice(1)); }
+    else if (r.ruta) { close(); const [, frag] = r.href.split('#'); abrirEnSeccion(r.ruta, r.tipo === 'archivo' ? frag : ''); }
+  });
+  // secciones: en la propia página
+  const pg = $('#view .page');
+  filas.forEach((r, i) => { if (r.tipo === 'sección') { const ok = pg ? irSecExiste(pg, r.href.slice(1)) : null; est(i, ok ? 'enlok' : ok === false ? 'enlmal' : '', ok ? '✓ existe' : ok === false ? '✗ no hay ese título' : '—'); } });
+  // archivos y notas: en el disco
+  const loc = filas.map((r, i) => [r, i]).filter(([r]) => r.tipo !== 'web' && r.tipo !== 'sección');
+  const nombre = r => { const n = r.tipo === 'archivo' ? r.href.split('#')[0] : r.href; try { return decodeURIComponent(n); } catch { return n; } };
+  if (loc.length) api('/api/md/enlaces', { dir, nombres: [...new Set(loc.map(([r]) => nombre(r)))] })
+    .then(m => loc.forEach(([r, i]) => { const ruta = m[nombre(r)]; est(i, ruta ? 'enlok' : 'enlmal', ruta ? '✓ existe' : '✗ no se encontró', ruta || null); }))
+    .catch(() => loc.forEach(([, i]) => est(i, 'enlav', '⚠ no se pudo mirar')));
+  // web: ahora, a internet (solo la cabecera)
+  const web = filas.map((r, i) => [r, i]).filter(([r]) => r.tipo === 'web');
+  web.forEach(([, i]) => est(i, '', 'comprobando…'));
+  if (web.length) api('/api/md/web', { urls: web.map(([r]) => r.href) }).then(m => web.forEach(([r, i]) => {
+    const x = m[r.href] || {}; const c = x.codigo;
+    if (c >= 200 && c < 400) est(i, 'enlok', `✓ ${c}${x.final ? ' → redirige' : ''}`);
+    else if (c) est(i, c === 401 || c === 403 ? 'enlav' : 'enlmal', `${c === 401 || c === 403 ? '⚠' : '✗'} ${c}${c === 404 ? ' no encontrada' : c === 401 || c === 403 ? ' pide acceso' : ''}`);
+    else est(i, 'enlmal', '✗ ' + (/getaddrinfo|Name or service/i.test(x.error || '') ? 'el dominio no existe' : /timed out/i.test(x.error || '') ? 'no responde (6 s)' : /CERTIFICATE/i.test(x.error || '') ? 'certificado no válido' : x.error || 'no responde'));
+  })).catch(() => web.forEach(([, i]) => est(i, 'enlav', '⚠ no se pudo mirar')));
+}
+const irSecExiste = (root, frag) => { const want = decodeURIComponent(frag || '').toLowerCase(), w2 = slugTit(want);
+  return [...root.querySelectorAll('h1,h2,h3,h4,h5,h6,[id]')].some(x => x.id && (x.id.toLowerCase() === want || x.id.toLowerCase() === w2) || /^H\d$/.test(x.tagName) && slugTit(x.textContent) === w2); };
+
 function flash(text) {
   const m = $('#msg'); if (!m) return;
   m.textContent = text; m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash'); // destello para que se vea
@@ -978,10 +1034,56 @@ function page(html, dir) {
   const d = document.createElement('div'); d.className = 'page'; d.innerHTML = html;
   // imágenes relativas del Markdown → se cargan desde la carpeta del archivo
   d.querySelectorAll('img[src]').forEach(i => { const s = i.getAttribute('src'); if (!/^[a-z]+:|^\//i.test(s)) i.src = raw(dir + '/' + decodeURI(s)); });
-  d.querySelectorAll('a[href]').forEach(a => a.target = '_blank');
   d.querySelectorAll('pre code').forEach(c => hljs.highlightElement(c));
+  enlaces(d, dir);
   if (dir) obsidian(d, dir);
   return d;
+}
+// Enlaces de un documento en lectura (aprobado 2026-11-30): todo se abre en DeskLens, nada fuera.
+//  · #sección → baja a ese título en la misma página
+//  · https://… → pestaña web de DeskLens
+//  · archivo.md, docs/x.pdf, nota.md#sección → pestaña de DeskLens (buscado como [[nota]]); si no está, gris
+// mailto: y similares se dejan como están.
+const slugTit = t => String(t).trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\s-]/g, '').replace(/\s+/g, '-');
+function irSeccion(root, frag) {
+  const want = decodeURIComponent(frag || '').toLowerCase(), w2 = slugTit(want);
+  const h = [...root.querySelectorAll('h1,h2,h3,h4,h5,h6,[id]')].find(x => x.id && (x.id.toLowerCase() === want || x.id.toLowerCase() === w2) || /^H\d$/.test(x.tagName) && slugTit(x.textContent) === w2);
+  if (h) { h.scrollIntoView({ block: 'start' }); h.classList.add('obsalto'); setTimeout(() => h.classList.remove('obsalto'), 1400); }
+  return !!h;
+}
+function enlaces(d, dir) {
+  const locales = [];
+  d.querySelectorAll('a[href]').forEach(a => {
+    const href = a.getAttribute('href').trim();
+    if (href.startsWith('#')) { a.onclick = e => { e.preventDefault(); irSeccion(d, href.slice(1)); }; return; }
+    if (/^https?:\/\//i.test(href)) { a.title = href; a.onclick = e => { e.preventDefault(); openTab('web:' + href, true); }; return; }
+    if (/^[a-z][\w+.-]*:/i.test(href) && !/^[a-z]:[\\/]/i.test(href)) return; // mailto:, tel:…
+    if (!dir) return;
+    const [ruta, frag] = href.split('#'); let nombre; try { nombre = decodeURIComponent(ruta); } catch { nombre = ruta; }
+    a.classList.add('oblink'); a.dataset.ob = nombre; a.dataset.frag = frag || ''; locales.push(a);
+    a.onclick = e => e.preventDefault(); // hasta saber dónde está
+  });
+  if (!locales.length) return;
+  const k = n => dir + '|' + n, vale = c => c && (c.ruta || Date.now() - c.t < 20000);
+  const poner = () => locales.forEach(a => {
+    const ruta = obCache.get(k(a.dataset.ob))?.ruta;
+    if (!ruta) { a.classList.add('falta'); a.title = `«${a.dataset.ob}» no se encontró (ni junto a este archivo ni en el resto del proyecto)`; return; }
+    a.classList.remove('falta'); a.title = ruta + (a.dataset.frag ? ' › #' + a.dataset.frag : '');
+    a.onclick = e => { e.preventDefault(); abrirEnSeccion(ruta, a.dataset.frag); };
+  });
+  const faltan = [...new Set(locales.map(a => a.dataset.ob).filter(n => !vale(obCache.get(k(n)))))];
+  if (!faltan.length) return poner();
+  api('/api/md/enlaces', { dir, nombres: faltan }).then(r => { for (const n of faltan) obCache.set(k(n), { ruta: r[n] || null, t: Date.now() }); poner(); }).catch(poner);
+}
+// otra nota y, si el enlace lo pide, su sección (cuando ya está dibujada; manda sobre la posición recordada)
+function abrirEnSeccion(ruta, frag) {
+  openTab(ruta, true);
+  if (!frag) return;
+  const t0 = Date.now(), iv = setInterval(() => {
+    const V = $('#view'), pg = V?.querySelector('.page');
+    if (cur === ruta && pg && irSeccion(pg, frag)) { V.dispatchEvent(new WheelEvent('wheel')); clearInterval(iv); }
+    else if (Date.now() - t0 > 3000) clearInterval(iv);
+  }, 120);
 }
 // Markdown estilo Obsidian, solo al verlo (el texto no cambia): ![[img.png|300]] → imagen; [[Nota|texto]] y ![[nota]] →
 // enlace que abre la nota en una pestaña. El servidor busca cada nombre (junto al .md, adjuntos del vault, todo el vault

@@ -1,6 +1,10 @@
 # Novedades de DeskLens
 Cada cambio es una versión nueva, la más reciente arriba. El número de la primera es el que sale en ⓘ (arriba en la cinta).
 
+## v1.186 · 2026-11-30 · Los enlaces de tus notas se abren en DeskLens, y puedes revisarlos
+- En un .md, un enlace a otro archivo (`[Paso 0](paso-00.md)`) lo abre en una pestaña de DeskLens, y `#sección` baja a ese título. Las páginas web también se abren dentro de DeskLens. Un enlace a un archivo que no existe sale en gris.
+- ⋮ › 🔗 Revisar enlaces: una tabla con cada enlace de la nota y si funciona (archivo, nota, sección o web: 200, 404, dominio que no existe…). Clic en una fila para abrirlo.
+
 ## v1.185 · 2026-11-29 · Flujo y Red: una carpeta que sale dos veces ya no se confunde
 - Si una carpeta está en el proyecto dos veces (suelta en una parte y también dentro de otra carpeta, como «2do Grado - Ecuador» en Material y dentro de Curriculos), el doble clic abre la que pulsas, no la otra.
 - Las dos se pueden tener desplegadas a la vez; plegar una no pliega la otra, y al volver al proyecto cada una se abre en su sitio.
